@@ -1826,7 +1826,7 @@ function renderChannel() {
       `商品收藏 ${fmtInt(t1[CM.FAV])}　关注店铺 ${fmtInt(t1[CM.ATT])}`,
       yoyCell(cAdd(t1), hasYoy ? cAdd(chSum(a1y)) : null)),
     kpi("短视频引导 UV 占比", fmtRate(cVid(t1)),
-      `引导访客 ${fmtInt(t1[CM.VID])}　新客占比 ${fmtRate(cNew(t1))}`,
+      `引导访客 ${fmtInt(t1[CM.VID])}　新客率 ${fmtRate(cNew(t1))}`,
       yoyCell(cVid(t1), hasYoy ? cVid(chSum(a1y)) : null))
   ];
   $("#kpi-channel").innerHTML = list.map(c => `<div class="kpi">
@@ -1939,7 +1939,7 @@ function renderChannel() {
     const head = `<thead><tr><th>一级流量来源</th>`
       + tfTh(tCh1, "uv", "UV") + tfTh(tCh1, "", "UV 占比") + tfTh(tCh1, "gmv", "GMV") + tfTh(tCh1, "", "GMV 占比")
       + tfTh(tCh1, "cr", "CR") + tfTh(tCh1, "buy", "支付买家数") + tfTh(tCh1, "", "客单价")
-      + tfTh(tCh1, "uvv", "UV 价值") + tfTh(tCh1, "add", "加购率") + tfTh(tCh1, "", "新客占比")
+      + tfTh(tCh1, "uvv", "UV 价值") + tfTh(tCh1, "add", "加购率") + tfTh(tCh1, "", "新客率", "÷ 本行UV")
       + tfTh(tCh1, "", "UV 同比") + tfTh(tCh1, "", "GMV 同比") + `</tr></thead>`;
     const body = view.map(([k, o]) => {
       const oy = a1y.get(k);
@@ -2715,11 +2715,11 @@ function renderProduct() {
     const vYoy = hasYoy ? tfSum(view, o => o.yoyBase) : null;
     const cols = 11 + (hasMom ? 1 : 0) + (hasYoy ? 1 : 0);
     const head = `<thead><tr><th>产品</th><th>链接</th>`
-      + tfTh(tLink, "ship", "发货金额") + tfTh(tLink, "", "发货占比")
+      + tfTh(tLink, "ship", "发货金额") + tfTh(tLink, "", "发货占比", "÷ 合计")
       + (hasMom ? tfTh(tLink, "mom", "发货环比", `${pc.mFrom.slice(2)}~${pc.mTo.slice(2)}`) : "")
       + (hasYoy ? tfTh(tLink, "yoy", "发货同比", `${yFrom.slice(2)}~${yTo.slice(2)}`) : "")
       + tfTh(tLink, "spend", "投放金额")
-      + tfTh(tLink, "", "投放占比") + tfTh(tLink, "uv", "UV") + tfTh(tLink, "", "CR")
+      + tfTh(tLink, "", "投放费率", "投放÷发货") + tfTh(tLink, "uv", "UV") + tfTh(tLink, "", "CR")
       + tfTh(tLink, "", "客单价") + tfTh(tLink, "rate", "退款率") + tfTh(tLink, "", "退款金额") + `</tr></thead>`;
     const body = shown.map(o => {
       const [p2, s2] = o.k.split(" ||| ");
@@ -2749,7 +2749,7 @@ function renderProduct() {
     $("#tbl-pd-link").innerHTML = head + `<tbody>${view.length ? body + more + totRow
       : `<tr><td colspan="${cols}" class="tempty">没有符合条件的链接</td></tr>`}</tbody>`;
     tfNote("#pd-link-hint", (tfOn(tLink)
-      ? `筛选后 <b>${view.length}</b> / ${linkArr.length} 条链接，占比与合计按筛选后重算`
+      ? `筛选后 <b>${view.length}</b> / ${linkArr.length} 条链接，发货占比与合计按筛选后重算`
       : `产品 × 链接，按发货金额降序，最多 ${tLink.size > 0 ? tLink.size : "全部"} 行；环比/同比看发货金额`) + gmvNote);
   };
   const tLink = tfBar({ host: "#tb-pd-link", page: KEY, ns: "link", tableSel: "#tbl-pd-link",
@@ -2771,10 +2771,10 @@ function renderProduct() {
     const vShip = v("ship"), vGMV = v("gmv"), vSpend = v("spend"), vUV = v("uv"), vBuy = v("buyers");
     const vRef = tfSum(view, o => o.only + o.ret);
     const head = `<thead><tr><th>产品线</th>`
-      + tfTh(tPdLine, "ship", "发货金额") + tfTh(tPdLine, "", "发货占比") + tfTh(tPdLine, "gmv", "GMV")
+      + tfTh(tPdLine, "ship", "发货金额") + tfTh(tPdLine, "", "发货占比", "÷ 合计") + tfTh(tPdLine, "gmv", "GMV")
       + tfTh(tPdLine, "spend", "投放金额") + tfTh(tPdLine, "", "投放占发货") + tfTh(tPdLine, "", "投放占 GMV")
       + tfTh(tPdLine, "uv", "UV") + tfTh(tPdLine, "", "CR") + tfTh(tPdLine, "", "客单价")
-      + tfTh(tPdLine, "rate", "退款率") + (hasDabo ? tfTh(tPdLine, "dabo", "达播占比") : "")
+      + tfTh(tPdLine, "rate", "退款率") + (hasDabo ? tfTh(tPdLine, "dabo", "达播占比", "÷ 行GMV") : "")
       + tfTh(tPdLine, "", "商品数") + `</tr></thead>`;
     const body = view.map(o => `<tr><td>${o.k}</td>
         <td class="num">${fmtMoney(o.ship)}</td>
