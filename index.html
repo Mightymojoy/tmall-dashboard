@@ -299,6 +299,9 @@
   <div class="wrap">
     <div class="kpis" id="kpi-achieve"></div>
   </div>
+  <div class="wrap" style="margin-top:10px">
+    <div class="kpis" id="kpi-achieve2"></div>
+  </div>
   <div class="wrap charts">
     <div class="chart-c">
       <h4><span id="c-trend-t">趋势</span><em class="ch-hint" id="c-trend-h">点下方指标名增减，可只看一个</em></h4>
@@ -1243,7 +1246,10 @@ function renderAchieve() {
   }
 
   /* KPI 卡 */
-  const cards = ["GMV", "发货金额", "GSV", "发货CR", "UV", "CR", "客单价", "加购率", "会员渗透率"];
+  /* 9 张卡放一行会排成 8+1，第 9 张右侧留一大片深色空轨道。
+     拆成两排：上排原有 6 个核心指标，下排本次新增的 3 个，两排都刚好填满。 */
+  const CARDS_MAIN = ["GMV", "发货金额", "GSV", "UV", "CR", "客单价"];
+  const CARDS_NEW = ["发货CR", "加购率", "会员渗透率"];
   const uvD = uvDedupOf(st.from, st.to);
   /* 区间完全落在 2024-06~12（只有月报）时，退款/会员/目标类指标在源里就没有，
      不能拿 0 冒充，也不能让 2025+ 的日累加口径去和月报口径做同比。 */
@@ -1293,7 +1299,7 @@ function renderAchieve() {
   const uvWarn = (uvRate != null && buyRate != null && crRate != null
     && uvRate > 1.15 && buyRate < 0.95);
   const pctTxt = x => x == null ? "—" : (x * 100).toFixed(1) + "%";
-  $("#kpi-achieve").innerHTML = cards.map(k => {
+  const renderKpi = k => {
     const m = ACH_METRICS.find(x => x.k === k);
     const miss = histOnly && HZ_MISS.has(k);
     const dCur = histOnly ? uvD : null;
@@ -1364,7 +1370,9 @@ function renderAchieve() {
         <span class="${arrow(yo)}"${du && yv != null ? (yoyInHist ? ` title="按去重人数口径：${fmtInt(uvD.uv)} → ${fmtInt(yv)}"` : ` title="按日累加口径：${fmtInt(v)} → ${fmtInt(yv)}"`) : ""}>同比 ${yo == null ? "—" : (yo > 0 ? "+" : "") + (yo * 100).toFixed(1) + "%"}</span>
       </div>
     </div>`;
-  }).join("");
+  };
+  $("#kpi-achieve").innerHTML = CARDS_MAIN.map(renderKpi).join("");
+  $("#kpi-achieve2").innerHTML = CARDS_NEW.map(renderKpi).join("");
 
   /* 指标表（表内筛选：达成状态 / 关键词 / 表头排序） */
   const yFrom = shiftYear(st.from), yTo = shiftYear(st.to);
