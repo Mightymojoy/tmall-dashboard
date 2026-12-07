@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>天猫综合数据看板 · ITO</title>
+<!-- 内联空图标：否则浏览器每次都要去请求 /favicon.ico，控制台留一条 404 噪音 -->
+<link rel="icon" href="data:,">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
   :root{
@@ -111,20 +113,60 @@
   th.srt.on{color:var(--gold-2)}
   th.srt.on i{color:var(--gold-2)}
 
-  /* ---------- KPI ---------- */
-  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(196px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-  .kpi{background:#fff;padding:16px 18px 15px;position:relative}
+  /* ---------- KPI：一行横排，放不下就在框内左右滑 ----------
+     原来用 grid auto-fit，行数随卡片数变化：9 张卡配 6 列会剩 3 个空轨道，
+     补白卡只是把灰块换成白块；行高又被最高的那张（UV 卡有 4 行小字）拉长，
+     矮卡下方全是空的。现在统一成单行 flex：卡片等高等宽、铺满就撑开，
+     超宽则容器内横滑（拖拽 / 触控板 / 两侧箭头），页面上不再出现半行空位。 */
+  .kpis{
+    display:flex;gap:1px;background:var(--line);border:1px solid var(--line);
+    border-radius:10px;overflow-x:auto;overflow-y:hidden;
+    scrollbar-width:thin;scrollbar-color:#ded7c8 transparent;
+    -webkit-overflow-scrolling:touch;
+  }
+  .kpis::-webkit-scrollbar{height:5px}
+  .kpis::-webkit-scrollbar-thumb{background:#ded7c8;border-radius:3px}
+  .kpis::-webkit-scrollbar-track{background:transparent}
+  .kpis .kpi{flex:1 0 var(--kpi-w,186px);background:#fff;padding:15px 16px 14px;position:relative}
+  .kpi{background:#fff;padding:15px 16px 14px;position:relative}
+  .kpis.scrollable{cursor:grab}
+  .kpis.dragging{cursor:grabbing;scroll-behavior:auto;user-select:none}
+  .kpi-strip{position:relative}
+  .kpi-strip::after{
+    content:"";position:absolute;top:1px;right:1px;bottom:6px;width:22px;pointer-events:none;
+    border-radius:0 9px 9px 0;opacity:0;transition:opacity .18s;
+    background:linear-gradient(90deg,rgba(255,255,255,0),#fff 92%);
+  }
+  .kpi-strip.more::after{opacity:1}
+  .kpi-nav{
+    position:absolute;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;
+    border:1px solid var(--line);background:#fff;color:var(--ink-2);cursor:pointer;z-index:3;
+    display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;padding:0 0 2px;
+    box-shadow:0 2px 7px rgba(60,52,32,.14);opacity:0;pointer-events:none;
+    transition:opacity .16s,color .16s,border-color .16s;
+  }
+  .kpi-nav[data-d="-1"]{left:5px}
+  .kpi-nav[data-d="1"]{right:5px}
+  /* 箭头只在鼠标进入这条横滑带时出现：静态一眼看过去是干净的卡片行，
+     想滑的人一 hover 就有明确按钮，也不会浮在数字上面挡字 */
+  .kpi-strip:hover .kpi-nav.on,.kpi-nav:focus-visible{opacity:.96;pointer-events:auto}
+  .kpi-strip:hover .kpi-nav.on:hover{border-color:var(--gold);color:var(--gold-2);opacity:1}
   .kpi .k-l{font-size:11.5px;color:var(--muted);letter-spacing:.06em;display:flex;align-items:center;gap:5px}
   .kpi .k-v{font-size:25px;font-weight:300;letter-spacing:-.01em;margin-top:7px;line-height:1.15}
   .kpi .k-v small{font-size:13px;color:var(--muted);font-weight:400;margin-left:3px}
-  .kpi .k-s{margin-top:8px;font-size:11.5px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap}
+  .kpi .k-s{margin-top:8px;font-size:11.5px;color:var(--muted);display:flex;gap:4px 12px;flex-wrap:wrap}
   .kpi .k-s b{font-weight:500}
+  /* 「目标」独占一行、「环比 + 同比」再独占一行：
+     三者原来挤在同一条 flex 流里，换行位置随卡片宽度乱跳，读起来像「目标是 102.1%」 */
+  .kpi .k-s .k-tgt{flex:1 0 100%;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .kpi .k-s .k-cmp{flex:1 0 100%;display:flex;gap:20px;margin-top:2px;white-space:nowrap}
+  .kpi .k-s .k-cmp>span{white-space:nowrap}
   .up{color:var(--pos)} .down{color:var(--neg)}
   .kpi .k-rate{position:absolute;top:14px;right:16px;font-size:11.5px;padding:2px 7px;border-radius:4px;background:var(--gold-bg);color:var(--gold-2);font-weight:500}
   .kpi .k-rate.bad{background:#fdf1ef;color:#b8442f}
-  /* 业绩达成页：达成率内联在「目标」后面（原为右上角浮动），保留徽标观感但不占独立位 */
-  .kpi .k-chg{font-style:normal;font-size:11px;padding:1px 5px;border-radius:3px;background:var(--gold-bg);color:var(--gold-2);font-weight:500;margin-left:4px;letter-spacing:0}
-  .kpi .k-chg.bad{background:#fdf1ef;color:#b8442f}
+  /* 业绩达成页：达成率紧跟目标，明确写「达成率 xx%」，不再是一个没有名字的百分比 */
+  .kpi .k-chg{font-style:normal;font-size:10px;padding:1px 5px;border-radius:3px;background:var(--gold-bg);color:var(--gold-2);font-weight:500;margin-left:0;letter-spacing:0;border:1px solid #ece2c9;white-space:nowrap}
+  .kpi .k-chg.bad{background:#fdf1ef;color:#b8442f;border-color:#f3ddd7}
   .kpi .k-notgt{font-style:normal;color:var(--faint);font-size:11px}
   .kpi .k-notgt::after{content:"（达成率不适用）";font-size:10px}
   .kpi.stale{background:repeating-linear-gradient(135deg,#fdfcfa,#fdfcfa 6px,#f8f6f0 6px,#f8f6f0 12px)}
@@ -148,10 +190,32 @@
   thead th:first-child{text-align:left}
   tbody td{padding:10px 14px;border-bottom:1px solid var(--line-2);text-align:right;white-space:nowrap}
   tbody td:first-child{text-align:left;color:var(--ink-2)}
+  /* 名称类列一律左对齐：链接名右对齐会离开产品列一大截，扫读时对不上是哪一组 */
+  thead th.tl,tbody td.tl{text-align:left}
   tbody tr:last-child td{border-bottom:0}
   tbody tr:hover td{background:var(--gold-bg)}
   tbody tr.stale td{color:var(--faint);background:repeating-linear-gradient(135deg,#fdfcfa,#fdfcfa 6px,#f8f6f0 6px,#f8f6f0 12px)}
   tbody tr.total td{font-weight:500;background:var(--bg-2);border-top:1px solid var(--line)}
+  /* 大类小计行：比合计行轻一档，虚线分隔，一眼看出是「组内合计」而不是又一条产品线 */
+  tbody tr.sub td{background:#fbf8f0;font-weight:500;border-top:1px dashed #e6dfcd;border-bottom:1px dashed #ece5d5}
+  tbody tr.sub td:first-child{color:var(--ink-2)}
+  tbody tr.sub em.sub-lbl{font-style:normal;font-size:10.5px;color:var(--gold-2);letter-spacing:.04em}
+  /* ---------- 二级行内展开的三级面板 ----------
+     原来三级单独一张表，和二级隔着几屏，看一条渠道要上下对两次。
+     现在就地展开：左gold竖线标识层级，小表自带宽高，不用横向滚。 */
+  tbody tr.sub3>td{padding:0;background:#fdfcf8}
+  tbody tr.sub3:hover td{background:#fdfcf8}
+  .sub3-box{padding:9px 14px 12px 22px;border-left:2px solid var(--gold);margin-left:2px}
+  .sub3-hd{font-size:11px;color:var(--muted);margin:0 0 7px;display:flex;flex-wrap:wrap;gap:3px 16px;align-items:baseline;line-height:1.7}
+  .sub3-hd b{font-weight:500;color:var(--ink-2)}
+  .sub3-warn{font-size:11px;color:#b8442f;margin:-3px 0 7px}
+  table.sub3-t{width:100%;border-collapse:collapse;font-size:11.5px}
+  table.sub3-t th{font-weight:400;color:var(--faint);font-size:10.5px;text-align:right;padding:4px 9px;border-bottom:1px solid var(--line);white-space:nowrap;letter-spacing:.04em;background:transparent}
+  table.sub3-t th:first-child,table.sub3-t td:first-child{text-align:left}
+  table.sub3-t td{padding:5px 9px;border-bottom:1px dotted #efeade;text-align:right;color:var(--ink-2);font-variant-numeric:tabular-nums;background:transparent}
+  table.sub3-t tr:last-child td{border-bottom:0}
+  table.sub3-t tr.s3-tot td{font-weight:500;background:#f7f3e8;border-top:1px solid var(--line);border-bottom:0}
+  table.sub3-t tr:hover td{background:rgba(201,169,98,.07)}
   td .dim{color:var(--faint);font-size:11px;margin-left:4px}
   .dir-tag{display:inline-block;font-size:10px;color:var(--faint);border:1px solid var(--line);border-radius:3px;padding:0 3px;margin-left:5px;vertical-align:1px}
   .tag-mini{display:inline-block;font-size:10px;color:var(--gold-2);background:var(--gold-bg);border-radius:3px;padding:0 4px;margin-left:5px;vertical-align:1px;font-weight:500}
@@ -175,18 +239,41 @@
   .chart-c{border:1px solid var(--line);border-radius:10px;padding:16px 18px 12px;background:#fff}
   .chart-c h4{margin:0 0 12px;font-size:12px;font-weight:500;color:var(--ink-2);letter-spacing:.03em}
   .chart-h{position:relative;height:236px}
-  /* 大类 GSV 对比（替代原饼图）：数值条形列表，高度对齐左侧图表的 286px */
-  .gsv-list{display:flex;flex-direction:column;gap:15px;padding:10px 2px 4px;height:286px;overflow:auto}
-  .gsv-top{display:flex;align-items:baseline;gap:10px;font-size:12px;margin-bottom:7px}
-  .gsv-k{color:var(--ink-2);min-width:52px}
-  .gsv-v{margin-left:auto;font-weight:500;color:var(--ink)}
-  .gsv-p{width:74px;text-align:right;color:var(--muted);font-size:11.5px}
-  .gsv-bar{height:9px;background:#f4f1e9;border-radius:5px;overflow:hidden}
-  .gsv-bar i{display:block;height:100%;border-radius:5px}
-  .gsv-sum{border-top:1px solid var(--line);padding-top:13px;margin-top:1px}
-  .gsv-sum .gsv-k{font-weight:500;color:var(--ink)}
-  .gsv-sum .gsv-p{width:96px}
-  .gsv-p em{font-style:normal;font-size:10px;color:var(--faint);margin-right:3px}
+  /* ---------- 大类：发货 → GSV（留存条） ----------
+     原来一个类目占两行、两条独立条形各自从 0 起，外面还有 286px 固定高 + 内部滚动条：
+     四五个类目也要滚，两条条形没有共同基准，读不出「漏在哪」；
+     数字散在左中右三处，眼睛要横跳三次。
+     现在一条「重叠条」：金色全长 = 发货，深色压在上面 = GSV，露出来的金色尾巴就是退款损耗；
+     右边三列数字右对齐（发货 / GSV / 损耗率），高度自适应、去掉滚动条，
+     底部再给一条 GMV → 发货 → GSV 的减法链，把两个退款环节拆开看。 */
+  .gsv-list{display:flex;flex-direction:column;flex:1;padding:2px 0 0;min-height:0}
+  .gsv-hd,.gsv-row{display:grid;grid-template-columns:60px minmax(110px,1fr) 76px 76px 58px;align-items:center;gap:10px}
+  .gsv-hd{font-size:10px;color:var(--faint);letter-spacing:.05em;padding:0 0 7px;border-bottom:1px solid var(--line)}
+  .gsv-hd span:nth-child(n+3){text-align:right}
+  .gsv-row{padding:7px 0;border-bottom:1px dashed #f3efe5}
+  .gsv-row:hover{background:#fdfcf8}
+  .gsv-k{color:var(--ink-2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gsv-track{display:flex;height:13px;background:#f7f4ec;border-radius:3px;overflow:hidden}
+  .gsv-track i{display:block;height:100%}
+  .gsv-track i.b-gsv{background:#4a4741}
+  .gsv-track i.b-loss{background:linear-gradient(90deg,#d9c69a,#c9a962)}
+  .gsv-track i:first-child{border-radius:3px 0 0 3px}
+  .gsv-track i:last-child{border-radius:0 3px 3px 0}
+  .gsv-v{text-align:right;font-size:11.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+  .gsv-v.g{color:#6f6a5f}
+  .gsv-loss{text-align:right;font-size:11.5px;color:#b8442f;font-variant-numeric:tabular-nums}
+  .gsv-loss.zero{color:var(--faint)}
+  .gsv-row.gsv-sum{border-bottom:0;border-top:1px solid var(--line);padding-top:9px;margin-top:2px}
+  .gsv-sum .gsv-k,.gsv-sum .gsv-v{font-weight:500;color:var(--ink)}
+  .gsv-sum .gsv-v.g{color:var(--ink)}
+  .gsv-bridge{
+    margin-top:auto;padding-top:11px;border-top:1px solid #f3efe5;
+    font-size:10.5px;line-height:1.9;color:var(--muted);
+  }
+  .gsv-bridge b{font-weight:500;color:var(--ink-2)}
+  .gsv-bridge em{font-style:normal;color:var(--faint);margin:0 4px}
+  .gsv-bridge .ar{color:var(--gold);margin:0 5px}
+
   /* 环同比字段选择器（链接明细）：控制列数，避免 8 列把表撑爆 */
   .cmp-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 9px;font-size:11.5px;color:var(--muted)}
   .cmp-bar .cmp-l{color:var(--faint);letter-spacing:.04em;margin-right:2px}
@@ -238,14 +325,32 @@
   }
   .msw button:hover{border-color:var(--gold);color:var(--ink)}
   .msw button.on{background:var(--gold-bg);border-color:var(--gold);color:var(--gold-2);font-weight:500}
+  /* 多选指标时按钮上的色点＝该指标的线色，图例只列渠道（靠线型区分） */
+  .msw button i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:5px;vertical-align:0;opacity:.45}
+  .msw button.on i{opacity:1}
   tbody tr.exp{cursor:pointer}
   tbody tr.exp:hover td{background:var(--gold-bg)}
   tbody tr.exp.open td{background:var(--gold-bg);font-weight:500}
-  tbody tr.exp.open td:first-child::before{content:"▾ ";color:var(--gold-2)}
-  tbody tr.exp td:first-child::before{content:"▸ ";color:var(--faint);font-size:10px}
+  /* 三级现在靠点行展开，指示符必须看得见：原来 10px 灰点，远看跟省略号一样 */
+  tbody tr.exp.open td:first-child::before{content:"▾ ";color:var(--gold-2);font-size:11px}
+  tbody tr.exp td:first-child::before{content:"▸ ";color:var(--gold-2);font-size:11px;opacity:.75}
   tbody tr.exp.leaf{cursor:default}
-  tbody tr.exp.leaf td:first-child::before{content:"· ";color:var(--line)}
+  /* 叶子行保留一个同宽度的小点占位，否则文字比可展开行往左偏一格 */
+  tbody tr.exp.leaf td:first-child::before{content:"· ";color:#ded7c6;font-size:11px}
   tbody tr.exp.leaf:hover td{background:transparent}
+  /* 三层树：一级行浅底加粗，二级行缩进一格。层级靠缩进 + 左侧箭头双重表达，
+     单靠箭头的话展开后一屏几十行，眼睛分不清自己在第几层 */
+  tbody tr.lv1 td{background:#fbf9f3;font-weight:500}
+  tbody tr.lv1 td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
+  tbody tr.lv1 td:first-child::before{font-size:12px}
+  tbody tr.lv1:hover td{background:var(--gold-bg)}
+  tbody tr.lv1.open td{background:var(--gold-bg)}
+  tbody tr.lv2{font-weight:400}
+  tbody tr.lv2 td:first-child{padding-left:30px}
+  tbody tr.lv2 td:first-child::before{margin-left:-14px}
+  .tag-lv{font-size:9.5px;color:var(--faint);border:1px solid var(--line);border-radius:3px;
+    padding:0 4px;margin-right:5px;letter-spacing:0;vertical-align:1px}
+  .fc-sub{color:var(--line);margin-right:5px;font-size:11px}
   td .yoy{font-size:11px}
   td .yoy.up{color:var(--pos)} td .yoy.down{color:var(--neg)} td .yoy.flat{color:var(--faint)}
   .th-sub{display:block;font-style:normal;font-weight:400;font-size:10px;color:var(--faint);letter-spacing:0;margin-top:1px}
@@ -299,9 +404,6 @@
   <div class="wrap">
     <div class="kpis" id="kpi-achieve"></div>
   </div>
-  <div class="wrap" style="margin-top:10px">
-    <div class="kpis" id="kpi-achieve2"></div>
-  </div>
   <div class="wrap charts">
     <div class="chart-c">
       <h4><span id="c-trend-t">趋势</span><em class="ch-hint" id="c-trend-h">点下方指标名增减，可只看一个</em></h4>
@@ -322,7 +424,6 @@
     </div>
     <div class="tblbox tbl-scroll"><table id="tbl-ach-period"></table></div>
   </div>
-  <div class="wrap"><div class="note" id="note-achieve"></div></div>
 </section>
 
 <!-- ============ 退款数透 ============ -->
@@ -356,7 +457,6 @@
     </div>
     <div class="tblbox"><table id="tbl-refund"></table></div>
   </div>
-  <div class="wrap"><div class="note" id="note-refund"></div></div>
 </section>
 
 <!-- ============ 二级渠道流量 ============ -->
@@ -383,30 +483,20 @@
 
   <div class="wrap">
     <div class="sec-hd">
-      <p class="sec-t">一级渠道<em id="ch1-hint">UV 占比分母 = 一级渠道 UV 合计</em></p>
-      <div class="tbar" id="tb-ch1"></div>
-    </div>
-    <div class="tblbox"><table id="tbl-ch1"></table></div>
-  </div>
-
-  <div class="wrap">
-    <div class="sec-hd">
-      <p class="sec-t">二级渠道<em id="ch2-hint">点行可把下方三级表聚焦到该二级渠道</em></p>
+      <p class="sec-t">流量来源下钻<em id="ch2-hint">点一级行展开二级，点二级行展开三级</em></p>
       <div class="tbar" id="tb-ch2"></div>
     </div>
     <div class="tblbox"><table id="tbl-ch2"></table></div>
   </div>
 
-  <div class="wrap" id="wrap-ch3">
+  <div class="wrap">
     <div class="sec-hd">
-      <p class="sec-t" id="t-ch3">三级流量来源<em id="ch3-hint">仅覆盖部分二级渠道，与二级不是加总关系</em></p>
-      <div class="tbar" id="tb-ch3"></div>
+      <p class="sec-t">自定义类目流量<em id="fc-hint">按「流量来源匹配表」重新归类，点类目展开二级</em></p>
+      <div class="tbar" id="tb-fc"></div>
     </div>
-    <div class="tblbox"><table id="tbl-ch3"></table></div>
-    <p class="tfoot-note" id="ch3-gap"></p>
+    <div class="tblbox"><table id="tbl-fc"></table></div>
   </div>
 
-  <div class="wrap"><div class="note" id="note-channel"></div></div>
 </section>
 
 
@@ -442,7 +532,6 @@
     </div>
     <div class="tblbox"><table id="tbl-rs-line"></table></div>
   </div>
-  <div class="wrap"><div class="note" id="note-refund-sku"></div></div>
 </section>
 
 <!-- ============ 产品数据 ============ -->
@@ -457,7 +546,7 @@
         <div class="legend" id="lg-pd-line"></div>
       </div>
       <div class="chart-c">
-        <h4>大类 GSV 对比 <em class="ch-hint">GSV = GMV − 仅退款 − 退货退款</em></h4>
+        <h4>大类 发货 → GSV <em class="ch-hint">悬停看 GMV / 仅退款 / 退货退款拆解</em></h4>
         <div class="gsv-list" id="pd-gsv-list"></div>
       </div>
     </div>
@@ -476,7 +565,6 @@
     </div>
     <div class="tblbox"><table id="tbl-pd-line"></table></div>
   </div>
-  <div class="wrap"><div class="note" id="note-product"></div></div>
 </section>
 
 <!-- ============ 投放效率 ============ -->
@@ -511,7 +599,6 @@
     </div>
     <div class="tblbox"><table id="tbl-ad-sku"></table></div>
   </div>
-  <div class="wrap"><div class="note" id="note-ad"></div></div>
 </section>
 
 </main>
@@ -579,7 +666,7 @@ let DIDX = {};    // 日期 → 下标
 const S = {
   achieve: { from: null, to: null, grain: "day", quick: "30", trend: ["GMV", "发货金额"] },
   refund: { from: null, to: null, grain: "day", quick: "30", scenes: ["未发货仅退款", "在途仅退款", "已收到货仅退款", "退货退款"] },
-  channel: { from: null, to: null, quick: "30", grain: "day", metric: "uv", drill: null, l1pick: null, dims: { cats: [] } },
+  channel: { from: null, to: null, quick: "30", grain: "day", metric: "uv", metrics: ["uv"], open1: [], open3: [], fcOpen: [], l1pick: null, dims: { cats: [] } },
   "refund-sku": { from: null, to: null, quick: "30", dims: {} },
   product: { from: null, to: null, quick: "30", dims: { links: ["主链接", "分链接"] } },
   ad: { from: null, to: null, quick: "30", grain: "day", dims: { chans: [] } }
@@ -981,10 +1068,13 @@ function applyFold(tbl) {
   all.forEach(r => r.classList.remove("fold-hide"));
 
   /* 合计行不动（退款页合计在表首、其余在表尾，两处都要一直可见）；
-     tmore（"已显示前 N 行"）跟着数据行一起收，控制条上已有总数 */
+     tmore（"已显示前 N 行"）跟着数据行一起收，控制条上已有总数。
+     小计行（tr.sub 大类小计 / tr.sub3 三级展开）不参与行数统计，否则加了 6 行小计
+     就会把 18 行的表顶过 21 行门槛、被莫名折叠。 */
   const isMore = r => r.cells.length === 1 && r.cells[0].classList
     && r.cells[0].classList.contains("tmore");
-  const data = all.filter(r => !r.classList.contains("total") && !isMore(r));
+  const isSub = r => r.classList.contains("sub") || r.classList.contains("sub3");
+  const data = all.filter(r => !r.classList.contains("total") && !isMore(r) && !isSub(r));
   const extras = all.filter(isMore);
   if (data.length < FOLD_MIN) return;
 
@@ -992,6 +1082,13 @@ function applyFold(tbl) {
   if (!open) {
     data.slice(FOLD_CAP).forEach(r => r.classList.add("fold-hide"));
     extras.forEach(r => r.classList.add("fold-hide"));
+    /* 小计 / 展开行跟着自己上一行一起藏：上一行被藏了，只剩一条没头没尾的"大类小计"最难看 */
+    let prevVisible = true;
+    all.forEach(r => {
+      if (r.classList.contains("total") || isMore(r) || r.classList.contains("fold-ctl")) return;
+      if (isSub(r)) { r.classList.toggle("fold-hide", !prevVisible); return; }
+      prevVisible = !r.classList.contains("fold-hide");
+    });
   }
 
   const cols = (tbl.tHead && tbl.tHead.rows[0] && tbl.tHead.rows[0].cells.length)
@@ -1351,9 +1448,10 @@ function renderAchieve() {
           (cur.会员成交金额 && cur.GMV) ? `　金额口径 ${fmtRate(cur.会员成交金额 / cur.GMV)}` : ""
         }</span>` : "";
     /* 达成率原本绝对定位在卡片右上角，和「目标」之间隔着一整个数值，读数要来回跳。
-       按要求改成紧跟目标：目标 XXX 达成 YY%，后面才接环比/同比。 */
+       现在：第一行「目标 xxx　达成率 yy%」，第二行「环比 +m%　同比 +y%」——
+       三个百分比分两行是为了防误读：达成率跟目标同源，环同比是两期对比，混在一行会被当成同一件事。 */
     const rateBadge = (rate != null && !du)
-      ? ` <i class="k-chg${bad ? " bad" : ""}">${(rate * 100).toFixed(1)}%</i>` : "";
+      ? ` <i class="k-chg${bad ? " bad" : ""}">达成率 ${(rate * 100).toFixed(1)}%</i>` : "";
     return `<div class="kpi">
       <div class="k-l">${lbl}</div>
       <div class="k-v num">${showV == null ? "—" : m.fmt(showV)}</div>
@@ -1364,15 +1462,17 @@ function renderAchieve() {
         ${memNote}
         ${duSub}
         ${t != null
-          ? `<span>目标 <b>${m.fmt(t)}</b>${rateBadge}</span>`
-          : `<span><em class="k-notgt">未设目标</em></span>`}
-        <span class="${arrow(mo)}"${du && pv != null ? (momInHist ? ` title="按去重人数口径：${fmtInt(uvD.uv)} → ${fmtInt(pv)}"` : ` title="按日累加口径：${fmtInt(v)} → ${fmtInt(pv)}"`) : ""}>环比 ${mo == null ? "—" : (mo > 0 ? "+" : "") + (mo * 100).toFixed(1) + "%"}</span>
-        <span class="${arrow(yo)}"${du && yv != null ? (yoyInHist ? ` title="按去重人数口径：${fmtInt(uvD.uv)} → ${fmtInt(yv)}"` : ` title="按日累加口径：${fmtInt(v)} → ${fmtInt(yv)}"`) : ""}>同比 ${yo == null ? "—" : (yo > 0 ? "+" : "") + (yo * 100).toFixed(1) + "%"}</span>
+          ? `<span class="k-tgt">目标 <b>${m.fmt(t)}</b>${rateBadge}</span>`
+          : `<span class="k-tgt"><em class="k-notgt">未设目标</em></span>`}
+        <span class="k-cmp">
+          <span class="${arrow(mo)}"${du && pv != null ? (momInHist ? ` title="按去重人数口径：${fmtInt(uvD.uv)} → ${fmtInt(pv)}"` : ` title="按日累加口径：${fmtInt(v)} → ${fmtInt(pv)}"`) : ""}>环比 ${mo == null ? "—" : (mo > 0 ? "+" : "") + (mo * 100).toFixed(1) + "%"}</span>
+          <span class="${arrow(yo)}"${du && yv != null ? (yoyInHist ? ` title="按去重人数口径：${fmtInt(uvD.uv)} → ${fmtInt(yv)}"` : ` title="按日累加口径：${fmtInt(v)} → ${fmtInt(yv)}"`) : ""}>同比 ${yo == null ? "—" : (yo > 0 ? "+" : "") + (yo * 100).toFixed(1) + "%"}</span>
+        </span>
       </div>
     </div>`;
   };
-  $("#kpi-achieve").innerHTML = CARDS_MAIN.map(renderKpi).join("");
-  $("#kpi-achieve2").innerHTML = CARDS_NEW.map(renderKpi).join("");
+  /* 主指标与后加的三个指标排在同一条横条里，不再分成上下两块 */
+  $("#kpi-achieve").innerHTML = CARDS_MAIN.concat(CARDS_NEW).map(renderKpi).join("");
 
   /* 指标表（表内筛选：达成状态 / 关键词 / 表头排序） */
   const yFrom = shiftYear(st.from), yTo = shiftYear(st.to);
@@ -1655,11 +1755,6 @@ function renderAchieve() {
     if (!seg.length) return "";
     return `<br><b>按去重人数口径</b>（人数比人数，对外汇报用这个）：${seg.join("；")}。（与表格按日累加算出的幅度不同，属两套口径）`;
   })();
-  $("#note-achieve").innerHTML = `<b>口径</b>：GMV = 支付金额；发货金额 = GMV − 仅退款；GSV = 发货金额 − 退货退款。达成率 = 实际 ÷ 目标，仅退款 / 退货退款 / 费用率为反向指标（越低越好）。<b>发货CR = 发货金额 ÷ 客单价 ÷ UV</b>，比 CR 更严——它把退款扣掉了，所以恒小于 CR；<b>会员渗透率 = 会员成交人数 ÷ 支付买家数</b>，卡上小字另给金额口径（会员成交金额 ÷ GMV）。发货CR、加购率、会员渗透率目标表没有，卡上标「未设目标」而不是记 0。
-    ${keyNote}
-    <br><b>UV 口径</b>：源表无访客 ID、跨日不可去重，2025 起多日区间是<b>日累加人次</b>；目标按日给定，故达成率一律用人次。整月另给生意参谋<b>去重真值</b>（对外汇报用）。1~11 月实测 23,914,146 人次 vs 去重 14,775,094 人；月报 GMV 与日累加逐月差 0，同源不同口径，<b>不折算</b>。${uvNote}${uvCmp}
-    ${uvDeriveNote}${staleNote}${tgtNote}${histNote}
-    <br><b>范围与用法</b>：退款 / 投放明细自 2025-01 起（更早只有店铺汇总月报）；趋势图默认画 GMV 与发货金额，<b>点下方指标名即加即减</b>，金额走左轴、人数走右轴。`;
 }
 
 /* =========================================================
@@ -1798,8 +1893,6 @@ function renderRefund() {
   const staleNote = isStale(st.to)
     ? `<br><b>注意：</b>${D.meta.refundClosedThrough} 之后退货退款尚未回填（退货窗口约 15 天），该段退货退款率显示偏低、GSV 偏高，已用斜纹标出。`
     : "";
-  $("#note-refund").innerHTML = `<b>口径</b>：仅退款 = 未发货＋在途＋已收到货；退货退款率按付款维度（订单支付时间）= 退货退款金额 ÷ GMV。四场景之和恒等于退款源「全部」行（699 天实测差 0）。
-    <br><b>别和平台后台对账</b>：本页按支付日归因，平台「成功退款金额」按退款发生日，全年累计差 0.44%，日度不可混用。${staleNote}${cur.仅退款金额 == null && cur.退货退款金额 == null ? `<br><span style="color:#b8442f"><b>本区间无退款数据</b>：2024-06~12 只有店铺汇总月报，月报里没有仅退款 / 退货退款拆分，指标一律显示「—」，不按 0 处理。</span>` : ""}`;
 }
 
 /* =========================================================
@@ -1917,29 +2010,44 @@ function renderChannel() {
   /* ---------- 一级渠道走势 ---------- */
   const pNames = C.l1_names || [];
   const COL = ["#c9a962", "#2f2c26", "#d8c89b", "#9aa79b", "#b8442f", "#e8dfc6"];
-  const mi = TREND_M.find(m => m.k === st.metric) || TREND_M[0];
+  /* 指标可多选（原为单选）。量纲差太远：UV 上千、CR 0.3%，同轴必被压平，
+     所以多选时按「各指标区间峰值」归一成相对水平（0-100%）看趋势与拐点，
+     具体数值走 tooltip；只选一个时仍是绝对值，和原来读数一致。 */
+  const MCOL = { uv: "#c9a962", gmv: "#2f2c26", cr: "#5f7a63", add: "#b8442f", buy: "#8b8577" };
+  const DASH = [[], [5, 3], [2, 2], [9, 3, 2, 3]];
+  if (!Array.isArray(st.metrics) || !st.metrics.length)
+    st.metrics = [TREND_M.some(m => m.k === st.metric) ? st.metric : "uv"];
+  const mPicks = TREND_M.filter(m => st.metrics.includes(m.k));
+  if (!mPicks.length) mPicks.push(TREND_M[0]);
+  const mi = mPicks[0];
+  const multi = mPicks.length > 1;
   const gs = groupBy(st.grain, DIDX[from], DIDX[to]);
   const l1map = new Map();
   (C.l1 || []).forEach(x => l1map.set(x.d + "|" + x.p, x.v));
-  const series = pNames.map(p => {
-    return gs.map(g => {
-      const acc = new Float64Array(CN);
-      for (let i = g.i0; i <= g.i1; i++) {
-        const v = l1map.get(DATES[i] + "|" + p);
-        if (v) for (let j = 0; j < CN; j++) acc[j] += (v[j] || 0);
-      }
-      return mi.get(acc);
-    });
-  });
+  /* 先把每个渠道每天的三层累加向量算好，各指标共用，避免 5 个指标重复累加 */
+  const accs = pNames.map(p => gs.map(g => {
+    const acc = new Float64Array(CN);
+    for (let i = g.i0; i <= g.i1; i++) {
+      const v = l1map.get(DATES[i] + "|" + p);
+      if (v) for (let j = 0; j < CN; j++) acc[j] += (v[j] || 0);
+    }
+    return acc;
+  }));
+  const seriesOf = m => accs.map(a => a.map(x => m.get(x)));
   /* 可点选一级渠道做组合对比：默认全选，点一下隐藏，再点恢复；至少留 1 条否则图会全空 */
   if (!Array.isArray(st.l1pick) || !st.l1pick.length) st.l1pick = pNames.slice();
   const l1On = p => st.l1pick.includes(p);
   const picked = pNames.filter(l1On);
+  const DASH_CSS = ["solid", "dashed", "dotted", "solid"];
   $("#lg-ch-trend").innerHTML = pNames.map((p, i) => {
     const on = l1On(p);
-    return `<span data-l1="${p}" class="${on ? "" : "off"}" title="点击${on ? "隐藏" : "显示"} ${p}"><i style="background:${COL[i % COL.length]}"></i>${p}</span>`;
+    /* 多指标时颜色已经归指标所有，渠道只能靠线型区分，图例里就画一小段线型 */
+    const icon = multi
+      ? `<i style="background:none;border:0;border-top:2px ${DASH_CSS[i % 4]} var(--muted);height:0;border-radius:0"></i>`
+      : `<i style="background:${COL[i % COL.length]}"></i>`;
+    return `<span data-l1="${p}" class="${on ? "" : "off"}" title="点击${on ? "隐藏" : "显示"} ${p}">${icon}${p}</span>`;
   }).join("")
-    + `<span style="margin-left:auto;color:var(--faint)">${gs.length} 个${st.grain === "day" ? "日" : st.grain === "week" ? "周" : "月"}点　显示 ${picked.length}/${pNames.length} 条</span>`;
+    + `<span style="margin-left:auto;color:var(--faint)">${gs.length} 个${st.grain === "day" ? "日" : st.grain === "week" ? "周" : "月"}点　显示 ${picked.length}/${pNames.length} 条${multi ? "　多指标按各自峰值归一，数值见悬停" : ""}</span>`;
   $("#lg-ch-trend").querySelectorAll("span[data-l1]").forEach(el => {
     el.onclick = () => {
       const p = el.dataset.l1;
@@ -1950,35 +2058,80 @@ function renderChannel() {
       saveState("channel"); renderChannel();
     };
   });
+
+  /* 原始序列按指标取一次，图表与 tooltip 共用 */
+  const rawOf = {};
+  mPicks.forEach(m => { rawOf[m.k] = seriesOf(m); });
+  const maxOf = {};
+  mPicks.forEach(m => {
+    let mx = 0;
+    rawOf[m.k].forEach(a => a.forEach(v => { if (v != null && v > mx) mx = v; }));
+    maxOf[m.k] = mx > 0 ? mx : 1;
+  });
+  const dss = [];
+  pNames.forEach((p, i) => {
+    if (!l1On(p)) return;
+    if (!multi) {
+      dss.push({
+        label: p, mk: mi.k, raw: rawOf[mi.k][i], data: rawOf[mi.k][i],
+        borderColor: COL[i % COL.length], backgroundColor: COL[i % COL.length] + "18",
+        borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 3, tension: .28, fill: false
+      });
+      return;
+    }
+    mPicks.forEach(m => {
+      dss.push({
+        label: `${p} · ${m.t}`, mk: m.k, raw: rawOf[m.k][i],
+        data: rawOf[m.k][i].map(v => (v == null ? null : v / maxOf[m.k] * 100)),
+        borderColor: MCOL[m.k] || COL[0], backgroundColor: "transparent",
+        borderDash: DASH[i % 4] || [],
+        borderWidth: 1.6, pointRadius: 0, pointHoverRadius: 3, tension: .28, fill: false
+      });
+    });
+  });
+  $("#ch-trend-hint").textContent = mPicks.map(m => m.t).join(" / ") + (multi ? "（相对水平）" : "");
   mkChart("c-ch-trend", {
     type: "line",
-    data: {
-      labels: gs.map(g => g.label),
-      datasets: pNames.map((p, i) => ({
-        label: p, data: series[i], borderColor: COL[i % COL.length],
-        backgroundColor: COL[i % COL.length] + "18",
-        borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 3, tension: .28, fill: false
-      })).filter((d, i) => l1On(pNames[i]))
-    },
+    data: { labels: gs.map(g => g.label), datasets: dss },
     options: {
       responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
       plugins: {
         legend: { display: false },
-        tooltip: { ...TT, callbacks: { label: c => ` ${c.dataset.label}  ${mi.fmt(c.parsed.y)}` } }
+        tooltip: {
+          ...TT, callbacks: {
+            label: c => {
+              const m = TREND_M.find(x => x.k === c.dataset.mk) || mi;
+              const rv = c.dataset.raw ? c.dataset.raw[c.dataIndex] : c.parsed.y;
+              return ` ${c.dataset.label}  ${m.fmt(rv)}` + (multi ? `　(相对 ${c.parsed.y.toFixed(0)}%)` : "");
+            }
+          }
+        }
       },
       scales: {
         x: AXIS.x,
-        y: { ...AXIS.y, ticks: { ...AXIS.y.ticks, callback: mi.ax } }
+        y: { ...AXIS.y, ticks: { ...AXIS.y.ticks, callback: multi ? (v => v.toFixed(0) + "%") : mi.ax } }
       }
     }
   });
-  // 指标切换按钮
+  // 指标开关（多选，至少留 1 个）
   const h4 = $("#c-ch-trend").closest(".chart-c").querySelector("h4");
   let sw = h4.querySelector(".msw");
   if (!sw) { sw = document.createElement("span"); sw.className = "msw"; h4.appendChild(sw); }
-  sw.innerHTML = TREND_M.map(m => `<button class="${m.k === st.metric ? "on" : ""}" data-m="${m.k}">${m.t}</button>`).join("");
+  sw.title = "可多选：同时看多个指标的走势（多选时按各自峰值归一，数值看悬停）";
+  sw.innerHTML = TREND_M.map(m =>
+    `<button class="${st.metrics.includes(m.k) ? "on" : ""}" data-m="${m.k}">`
+    + `<i style="background:${MCOL[m.k] || COL[0]}"></i>${m.t}</button>`).join("");
   sw.querySelectorAll("button").forEach(b => b.onclick = () => {
-    st.metric = b.dataset.m; saveState("channel"); renderChannel();
+    const k = b.dataset.m;
+    const cur = st.metrics.slice();
+    if (cur.includes(k)) {
+      if (cur.length <= 1) return;          // 一个都不选图就空了
+      st.metrics = cur.filter(x => x !== k);
+    } else {
+      st.metrics = TREND_M.filter(m => cur.includes(m.k) || m.k === k).map(m => m.k);
+    }
+    st.metric = st.metrics[0];              // 兼容旧状态字段
+    saveState("channel"); renderChannel();
   });
 
   /* ---------- 渠道大类结构 ---------- */
@@ -2008,12 +2161,15 @@ function renderChannel() {
     }
   });
 
-  /* ---------- 一级渠道表（表内筛选：关键词 / 表头排序） ---------- */
-  const e1 = [...a1.entries()];
+  /* ---------- 流量来源树表（一级 → 二级 → 三级） ----------
+     原来一级、二级是两张表，看「某个一级下面有哪些二级、二级下面有哪些三级」
+     要上下对着扫。改成一张树表：一级行展开出二级、二级行展开出三级，
+     同一时刻只沿一条路径看，层级关系不用脑补。 */
   const SORT_CH = {
     uv: e => e[1][CM.UV], gmv: e => e[1][CM.GMV], buy: e => e[1][CM.BUY],
     cr: e => cCR(e[1]), uvv: e => cUvV(e[1]), add: e => cAdd(e[1])
   };
+  /* 一级行 / 二级行共用同一套指标列，读数才能直接上下比 */
   const chCells = (o, base, oyUV, oyGMV) => `
     <td class="num">${fmtInt(o[CM.UV])}</td>
     <td class="num">${fmtRate1(base[CM.UV] ? o[CM.UV] / base[CM.UV] : null)}</td>
@@ -2028,112 +2184,15 @@ function renderChannel() {
     <td class="num">${hasYoy ? yoyCell(o[CM.UV], oyUV) : "—"}</td>
     <td class="num">${hasYoy ? yoyCell(o[CM.GMV], oyGMV) : "—"}</td>`;
 
-  const paintCh1 = () => {
-    const view = tfOrder(tCh1, tfFilter(tCh1, [], e1, e => e[0]), "uv", SORT_CH);
-    const base = chSum(new Map(view));
-    const head = `<thead><tr><th>一级流量来源</th>`
-      + tfTh(tCh1, "uv", "UV") + tfTh(tCh1, "", "UV 占比") + tfTh(tCh1, "gmv", "GMV") + tfTh(tCh1, "", "GMV 占比")
-      + tfTh(tCh1, "cr", "CR") + tfTh(tCh1, "buy", "支付买家数") + tfTh(tCh1, "", "客单价")
-      + tfTh(tCh1, "uvv", "UV 价值") + tfTh(tCh1, "add", "加购率") + tfTh(tCh1, "", "新客率", "÷ 本行UV")
-      + tfTh(tCh1, "", "UV 同比") + tfTh(tCh1, "", "GMV 同比") + `</tr></thead>`;
-    const body = view.map(([k, o]) => {
-      const oy = a1y.get(k);
-      return `<tr><td>${k}</td>${chCells(o, base, oy ? oy[CM.UV] : null, oy ? oy[CM.GMV] : null)}</tr>`;
-    }).join("");
-    const totRow = `<tr class="total"><td>合计<span class="dim" style="margin-left:6px">GMV 占店铺 ${fmtRate1(shopGMV ? base[CM.GMV] / shopGMV : null)}</span></td>
-      <td class="num">${fmtInt(base[CM.UV])}</td><td class="num">100%</td>
-      <td class="num">${fmtMoney(base[CM.GMV])}</td><td class="num">100%</td>
-      <td class="num">${fmtRate(cCR(base))}</td><td class="num">${fmtInt(base[CM.BUY])}</td>
-      <td class="num">${cAov(base) ? "¥" + Math.round(cAov(base)).toLocaleString("zh-CN") : "—"}</td>
-      <td class="num">${cUvV(base) == null ? "—" : "¥" + cUvV(base).toFixed(1)}</td>
-      <td class="num">${fmtRate1(cAdd(base))}</td><td class="num">${fmtRate1(cNew(base))}</td>
-      <td class="num"></td><td class="num"></td></tr>`;
-    $("#tbl-ch1").innerHTML = head + `<tbody>${view.length ? body + totRow
-      : `<tr><td colspan="13" class="tempty">${EMPTY_CH}</td></tr>`}</tbody>`;
-    tfNote("#ch1-hint", tfOn(tCh1)
-      ? `筛选后 <b>${view.length}</b> / ${e1.length} 个渠道，占比与合计按筛选后重算`
-      : "UV 占比分母 = 一级渠道 UV 合计");
-  };
-  const tCh1 = tfBar({ host: "#tb-ch1", page: "channel", ns: "ch1", tableSel: "#tbl-ch1",
-    dims: [], defSort: "uv", ph: "搜索渠道名", paint: paintCh1 });
-  paintCh1();
-
-  /* ---------- 二级渠道表（可展开三级） ---------- */
+  /* ---------- 二级渠道表（三级并入：点行原地展开） ---------- */
   const meta = new Map();
   (C.l2_meta || []).forEach(m => meta.set(m.p + " ||| " + m.n, m));
   const e2 = [...a2.entries()];
   const catOpts = [...new Set(e2.map(([k]) => (meta.get(k) || {}).cat).filter(Boolean))].sort();
-  const DIM_CH2 = [
-    { key: "cat", label: "大类", options: catOpts, get: e => (meta.get(e[0]) || {}).cat },
-    { key: "l1", label: "一级来源", options: pNames, get: e => e[0].split(" ||| ")[0] }
-  ];
-  const paintCh2 = () => {
-    const view = tfOrder(tCh2, tfFilter(tCh2, DIM_CH2, e2,
-      e => { const a = e[0].split(" ||| "); return a[1] + " " + a[0] + " " + ((meta.get(e[0]) || {}).cat || ""); }),
-      "uv", SORT_CH);
-    const base = chSum(new Map(view));
-    const head = `<thead><tr><th>二级流量来源</th><th>一级 / 大类</th>`
-      + tfTh(tCh2, "uv", "UV") + tfTh(tCh2, "", "UV 占比") + tfTh(tCh2, "gmv", "GMV")
-      + tfTh(tCh2, "", "GMV 占比", "占层级2 合计") + tfTh(tCh2, "cr", "CR") + tfTh(tCh2, "buy", "支付买家数")
-      + tfTh(tCh2, "uvv", "UV 价值") + tfTh(tCh2, "add", "加购率")
-      + tfTh(tCh2, "", "UV 同比") + tfTh(tCh2, "", "GMV 同比") + `</tr></thead>`;
-    const body = view.map(([k, o]) => {
-      const [p, n] = k.split(" ||| ");
-      const m = meta.get(k) || {};
-      const oy = a2y.get(k);
-      const open = st.drill === k;
-      return `<tr class="exp ${m.has_l3 ? "" : "leaf"} ${open ? "open" : ""}" data-k="${k}">
-      <td>${n}</td>
-      <td><span class="dim" style="margin:0">${p}</span><span class="cat-tag">${m.cat || "—"}</span></td>
-      <td class="num">${fmtInt(o[CM.UV])}</td>
-      <td class="num">${fmtRate(base[CM.UV] ? o[CM.UV] / base[CM.UV] : null)}</td>
-      <td class="num">${fmtMoney(o[CM.GMV])}</td>
-      <td class="num">${fmtRate(base[CM.GMV] ? o[CM.GMV] / base[CM.GMV] : null)}</td>
-      <td class="num">${fmtRate(cCR(o))}</td>
-      <td class="num">${fmtInt(o[CM.BUY])}</td>
-      <td class="num">${cUvV(o) == null ? "—" : "¥" + cUvV(o).toFixed(2)}</td>
-      <td class="num">${fmtRate(cAdd(o))}</td>
-      <td class="num">${hasYoy ? yoyCell(o[CM.UV], oy ? oy[CM.UV] : null) : "—"}</td>
-      <td class="num">${hasYoy ? yoyCell(o[CM.GMV], oy ? oy[CM.GMV] : null) : "—"}</td>
-    </tr>`;
-    }).join("");
-    const totRow = `<tr class="total"><td>合计<span class="dim" style="margin-left:6px">为店铺 GMV 的 ${fmtRate(shopGMV ? base[CM.GMV] / shopGMV : null)}（一单多渠道重复归因）</span></td><td></td>
-      <td class="num">${fmtInt(base[CM.UV])}</td><td class="num">100.00%</td>
-      <td class="num">${fmtMoney(base[CM.GMV])}</td><td class="num">100.00%</td>
-      <td class="num">${fmtRate(cCR(base))}</td><td class="num">${fmtInt(base[CM.BUY])}</td>
-      <td class="num">${cUvV(base) == null ? "—" : "¥" + cUvV(base).toFixed(2)}</td>
-      <td class="num">${fmtRate(cAdd(base))}</td><td class="num"></td><td class="num"></td></tr>`;
-    $("#tbl-ch2").innerHTML = head + `<tbody>${view.length ? body + totRow
-      : `<tr><td colspan="12" class="tempty">${EMPTY_CH}</td></tr>`}</tbody>`;
-    tfNote("#ch2-hint", tfOn(tCh2)
-      ? `筛选后 <b>${view.length}</b> / ${e2.length} 个二级渠道，占比与合计按筛选后重算`
-      : "点行可把下方三级表聚焦到该二级渠道（再点取消）；大类筛选作用于二级 / 三级");
 
-    /* 点二级行 = 把下方三级表的「二级渠道」筛成它（再点一次取消），
-       只有一套筛选状态，避免"下钻条件"和"表内筛选"打架 */
-    $$("#tbl-ch2 tr.exp").forEach(tr => tr.onclick = () => {
-      const k = tr.dataset.k;
-      const m = meta.get(k) || {};
-      if (!m.has_l3) return;
-      const s3 = k.split(" ||| ")[1];
-      const t3 = tfGet("channel", "ch3");
-      if (!Array.isArray(t3.sel.l2)) t3.sel.l2 = [];
-      const same = t3.sel.l2.length === 1 && t3.sel.l2[0] === s3;
-      t3.sel.l2 = same ? [] : [s3];
-      st.drill = same ? null : k;
-      saveState("channel");
-      renderChannel();
-      if (!same) {
-        const w = $("#wrap-ch3");
-        if (w) w.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }
-    });
-  };
-  const tCh2 = tfBar({ host: "#tb-ch2", page: "channel", ns: "ch2", tableSel: "#tbl-ch2",
-    dims: DIM_CH2, defSort: "uv", ph: "搜索二级渠道 / 大类", paint: paintCh2 });
-  paintCh2();
-
-  /* ---------- 三级流量来源（常驻表：可跨二级渠道横向看全部三级） ---------- */
+  /* 三级来源按「一级 ||| 二级」归到二级名下。单独那张「三级流量来源」表已取消：
+     它和二级是同一份数据的两个切面，放在两处要来回对着看，还容易读成父子加总。
+     现在点二级行就地展开，看的永远是"这一条渠道下面是什么"。 */
   const l3rows = (() => {
     const m3 = chAgg(L3, x => x.p + " ||| " + x.s + " ||| " + x.n, from, to);
     const m3y = chAgg(L3, x => x.p + " ||| " + x.s + " ||| " + x.n, yFrom, yTo);
@@ -2147,101 +2206,286 @@ function renderChannel() {
     });
     return out.sort((a, b) => b.o[CM.UV] - a.o[CM.UV]);
   })();
-  const l3all = chSum(new Map(l3rows.map(r => [r.k, r.o])));
-  const l3secs = [...new Set(l3rows.map(r => r.s))].sort();
-  const l3l1 = [...new Set(l3rows.map(r => r.p))].sort();
-  const l3cats = [...new Set(l3rows.map(r => r.cat).filter(c => c && c !== "—"))].sort();
+  const l3BySec = new Map();
+  l3rows.forEach(r => {
+    const k = r.p + " ||| " + r.s;
+    if (!l3BySec.has(k)) l3BySec.set(k, []);
+    l3BySec.get(k).push(r);
+  });
 
-  /* 三级 GMV 覆盖不足的真实原因：二级里有、三级里没有的那些渠道。
-     注意三级不是二级的拆分 —— 有三级细分的渠道里三级合计反而略高于二级（多点触控重复计数），
-     所以这里只做「缺口说明」，不给任何「占所属二级 %」，否则会出现 >100% 的数字。 */
-  const l3secKeys = new Set(l3rows.map(r => r.p + " ||| " + r.s));
-  const l3secUv = [...l3secKeys].reduce((s2, k) => s2 + ((a2.get(k) || {})[CM.UV] || 0), 0);
-  const l3secGmv = [...l3secKeys].reduce((s2, k) => s2 + ((a2.get(k) || {})[CM.GMV] || 0), 0);
-  const noL3 = [...a2.entries()]
-    .filter(([k, o]) => !l3secKeys.has(k) && o[CM.GMV] > 0)
-    .map(([k, o]) => ({ n: k.split(" ||| ")[1], gmv: o[CM.GMV] }))
-    .sort((a, b) => b.gmv - a.gmv);
-  const noL3Gmv = noL3.reduce((s2, x) => s2 + x.gmv, 0);
-  const DIM_CH3 = [
-    { key: "l2", label: "二级渠道", options: l3secs, get: r => r.s },
-    { key: "l1", label: "一级来源", options: l3l1, get: r => r.p },
-    { key: "cat", label: "大类", options: l3cats, get: r => r.cat }
-  ];
-  const SORT_CH3 = {
-    uv: r => r.o[CM.UV], gmv: r => r.o[CM.GMV], cr: r => cCR(r.o), buy: r => r.o[CM.BUY],
-    uvv: r => cUvV(r.o), add: r => cAdd(r.o),
-    yuv: r => (r.oy && r.oy[CM.UV] ? r.o[CM.UV] / r.oy[CM.UV] - 1 : null),
-    ygmv: r => (r.oy && r.oy[CM.GMV] ? r.o[CM.GMV] / r.oy[CM.GMV] - 1 : null)
-  };
-  const paintCh3 = () => {
-    const view = tfOrder(tCh3,
-      tfFilter(tCh3, DIM_CH3, l3rows, r => `${r.n} ${r.s} ${r.p} ${r.cat}`), "uv", SORT_CH3);
-    const shown = tCh3.size > 0 ? view.slice(0, tCh3.size) : view;
-    const base = chSum(new Map(view.map(r => [r.k, r.o])));
-    const cols = 11 + (hasYoy ? 2 : 0);
-    const head = `<thead><tr><th>三级流量来源</th><th>所属二级</th><th>一级 / 大类</th>`
-      + tfTh(tCh3, "uv", "UV") + tfTh(tCh3, "", "UV 占比") + tfTh(tCh3, "gmv", "GMV")
-      + tfTh(tCh3, "", "GMV 占比", "占三级合计") + tfTh(tCh3, "cr", "CR") + tfTh(tCh3, "buy", "支付买家数")
-      + tfTh(tCh3, "uvv", "UV 价值") + tfTh(tCh3, "add", "加购率")
-      + (hasYoy ? tfTh(tCh3, "yuv", "UV 同比") + tfTh(tCh3, "ygmv", "GMV 同比") : "")
-      + `</tr></thead>`;
-    const body = shown.map(r => {
+  /* 展开后的小表：占比分母用「本二级的三级合计」，加起来正好 100%，不会出现 >100% 的怪数 */
+  const sub3 = (k, sec) => {
+    const kids = (l3BySec.get(k) || []).slice().sort((a, b) => b.o[CM.UV] - a.o[CM.UV]);
+    if (!kids.length) return "";
+    const tot = chSum(new Map(kids.map(r => [r.k, r.o])));
+    const uvR = sec && sec[CM.UV] ? tot[CM.UV] / sec[CM.UV] : null;
+    const gmvR = sec && sec[CM.GMV] ? tot[CM.GMV] / sec[CM.GMV] : null;
+    const over = (uvR != null && uvR > 1.02) || (gmvR != null && gmvR > 1.02);
+    const th = `<tr><th>三级流量来源</th><th>UV</th><th>UV 占比</th><th>GMV</th><th>GMV 占比</th>
+      <th>CR</th><th>支付买家</th><th>UV 价值</th><th>加购率</th>${hasYoy ? "<th>UV 同比</th><th>GMV 同比</th>" : ""}</tr>`;
+    const rows = kids.map(r => {
       const o = r.o, oy = r.oy;
       return `<tr><td>${r.n}</td>
-        <td>${r.s}${st.drill && st.drill.endsWith(" ||| " + r.s) ? '<span class="dim" style="margin-left:5px">聚焦</span>' : ""}</td>
-        <td><span class="dim" style="margin:0">${r.p}</span><span class="cat-tag">${r.cat}</span></td>
-        <td class="num">${fmtInt(o[CM.UV])}</td>
-        <td class="num">${fmtRate(base[CM.UV] ? o[CM.UV] / base[CM.UV] : null)}</td>
-        <td class="num">${fmtMoney(o[CM.GMV])}</td>
-        <td class="num">${fmtRate(base[CM.GMV] ? o[CM.GMV] / base[CM.GMV] : null)}</td>
-        <td class="num">${fmtRate(cCR(o))}</td>
-        <td class="num">${fmtInt(o[CM.BUY])}</td>
-        <td class="num">${cUvV(o) == null ? "—" : "¥" + cUvV(o).toFixed(2)}</td>
-        <td class="num">${fmtRate(cAdd(o))}</td>
-        ${hasYoy ? `<td class="num">${yoyCell(o[CM.UV], oy ? oy[CM.UV] : null)}</td>
-        <td class="num">${yoyCell(o[CM.GMV], oy ? oy[CM.GMV] : null)}</td>` : ""}</tr>`;
+        <td>${fmtInt(o[CM.UV])}</td>
+        <td>${fmtRate(tot[CM.UV] ? o[CM.UV] / tot[CM.UV] : null)}</td>
+        <td>${fmtMoney(o[CM.GMV])}</td>
+        <td>${fmtRate(tot[CM.GMV] ? o[CM.GMV] / tot[CM.GMV] : null)}</td>
+        <td>${fmtRate(cCR(o))}</td>
+        <td>${fmtInt(o[CM.BUY])}</td>
+        <td>${cUvV(o) == null ? "—" : "¥" + cUvV(o).toFixed(2)}</td>
+        <td>${fmtRate(cAdd(o))}</td>
+        ${hasYoy ? `<td>${yoyCell(o[CM.UV], oy ? oy[CM.UV] : null)}</td>
+        <td>${yoyCell(o[CM.GMV], oy ? oy[CM.GMV] : null)}</td>` : ""}</tr>`;
     }).join("");
-    const more = (tCh3.size > 0 && view.length > tCh3.size)
-      ? `<tr><td colspan="${cols}" class="tmore">已显示前 ${tCh3.size} 行，共 ${view.length} 个三级来源符合条件</td></tr>` : "";
-    const totRow = `<tr class="total"><td>合计<span class="dim" style="margin-left:6px">${view.length} 个三级来源</span></td><td></td><td></td>
+    const totTr = `<tr class="s3-tot"><td>三级合计<span style="font-weight:400;color:var(--faint);margin-left:6px">${kids.length} 个来源</span></td>
+      <td>${fmtInt(tot[CM.UV])}</td><td>100%</td>
+      <td>${fmtMoney(tot[CM.GMV])}</td><td>100%</td>
+      <td>${fmtRate(cCR(tot))}</td><td>${fmtInt(tot[CM.BUY])}</td>
+      <td>${cUvV(tot) == null ? "—" : "¥" + cUvV(tot).toFixed(2)}</td>
+      <td>${fmtRate(cAdd(tot))}</td>${hasYoy ? "<td></td><td></td>" : ""}</tr>`;
+    return `<tr class="sub3"><td colspan="14"><div class="sub3-box">
+      <div class="sub3-hd">
+        <span>本二级下 <b>${kids.length}</b> 个三级来源</span>
+        <span>三级 UV <b>${fmtInt(tot[CM.UV])}</b>${uvR == null ? "" : `，是该二级的 <b>${fmtRate(uvR)}</b>`}</span>
+        <span>三级 GMV <b>${fmtMoney(tot[CM.GMV])}</b>${gmvR == null ? "" : `，是该二级的 <b>${fmtRate(gmvR)}</b>`}</span>
+      </div>
+      ${over ? `<div class="sub3-warn">三级合计高于二级：三级是触点归因、会重复计数，不是父子加总，只在本二级内部横比。</div>` : ""}
+      <table class="sub3-t"><thead>${th}</thead><tbody>${rows}${totTr}</tbody></table>
+    </div></td></tr>`;
+  };
+
+  const DIM_CH2 = [
+    { key: "cat", label: "大类", options: catOpts, get: e => (meta.get(e[0]) || {}).cat },
+    { key: "l1", label: "一级来源", options: pNames, get: e => e[0].split(" ||| ")[0] }
+  ];
+  const paintCh2 = () => {
+    const view = tfOrder(tCh2, tfFilter(tCh2, DIM_CH2, e2,
+      e => { const a = e[0].split(" ||| "); return a[1] + " " + a[0] + " " + ((meta.get(e[0]) || {}).cat || ""); }),
+      "uv", SORT_CH);
+    const base = chSum(new Map(view));
+
+    /* 按一级归组。一级行的数值 =「其下二级之和」，不是源表层级1 的原值：
+       层级1 与层级2 是两套归因（层级2 是访问级，会一单多渠道重复计），
+       若一级用层级1、二级用层级2，父子对不上，下钻时一眼就能看出矛盾。
+       所以整棵树统一用层级2 口径，表下说明里写清这一点。 */
+    const gm = new Map();
+    view.forEach(e => {
+      const p = e[0].split(" ||| ")[0];
+      if (!gm.has(p)) gm.set(p, []);
+      gm.get(p).push(e);
+    });
+    const groups = [...gm.entries()]
+      .map(([p, rows]) => ({ p, rows, o: chSum(new Map(rows)) }))
+      .sort((a, b) => b.o[CM.UV] - a.o[CM.UV]);
+    const sumY = rows => {
+      const m = new Map();
+      rows.forEach(([k]) => { const y = a2y.get(k); if (y) m.set(k, y); });
+      return m.size ? chSum(m) : null;
+    };
+
+    const head = `<thead><tr><th>流量来源</th><th>层级 / 大类</th>`
+      + tfTh(tCh2, "uv", "UV") + tfTh(tCh2, "", "UV 占比") + tfTh(tCh2, "gmv", "GMV")
+      + tfTh(tCh2, "", "GMV 占比", "占当前合计") + tfTh(tCh2, "cr", "CR") + tfTh(tCh2, "buy", "支付买家数")
+      + tfTh(tCh2, "", "客单价") + tfTh(tCh2, "uvv", "UV 价值") + tfTh(tCh2, "add", "加购率")
+      + tfTh(tCh2, "", "新客率", "÷ 本行UV")
+      + tfTh(tCh2, "", "UV 同比") + tfTh(tCh2, "", "GMV 同比") + `</tr></thead>`;
+
+    const open1 = new Set(st.open1 || []);
+    const open3 = new Set(st.open3 || []);
+    let body = "";
+    groups.forEach(g => {
+      const o1 = g.o, y1 = sumY(g.rows);
+      const isOpen1 = open1.has(g.p);
+      const y1u = y1 ? y1[CM.UV] : null, y1g = y1 ? y1[CM.GMV] : null;
+      body += `<tr class="exp lv1 ${isOpen1 ? "open" : ""}" data-k="${g.p}" data-lv="1"`
+        + ` title="点开看这一层的 ${g.rows.length} 个二级渠道${isOpen1 ? "（再点收起）" : ""}">`
+        + `<td>${g.p}</td>`
+        + `<td><span class="tag-lv">一级</span><span class="cat-tag">${g.rows.length} 个二级</span></td>`
+        + chCells(o1, base, y1u, y1g) + `</tr>`;
+      if (!isOpen1) return;
+      g.rows.forEach(([k, o]) => {
+        const [p, n] = k.split(" ||| ");
+        const m = meta.get(k) || {};
+        const oy = a2y.get(k);
+        const kids = l3BySec.get(k) || [];
+        const isOpen3 = open3.has(k) && kids.length > 0;
+        body += `<tr class="exp lv2 ${kids.length ? "" : "leaf"} ${isOpen3 ? "open" : ""}" data-k="${k}" data-lv="2"`
+          + (kids.length ? ` title="点开看 ${kids.length} 个三级来源${isOpen3 ? "（再点收起）" : ""}"` : ` title="这一层没有三级细分"`) + `>`
+          + `<td>${n}</td>`
+          + `<td><span class="cat-tag">${m.cat || "—"}</span>${m.cat2 && m.cat2 !== m.cat ? `<span class="cat-tag">${m.cat2}</span>` : ""}</td>`
+          + chCells(o, base, oy ? oy[CM.UV] : null, oy ? oy[CM.GMV] : null) + `</tr>`;
+        if (isOpen3) body += sub3(k, o);
+      });
+    });
+
+    const totRow = `<tr class="total"><td>合计<span class="dim" style="margin-left:6px">为店铺 GMV 的 ${fmtRate(shopGMV ? base[CM.GMV] / shopGMV : null)}（一单多渠道重复归因）</span></td><td></td>
       <td class="num">${fmtInt(base[CM.UV])}</td><td class="num">100.00%</td>
       <td class="num">${fmtMoney(base[CM.GMV])}</td><td class="num">100.00%</td>
       <td class="num">${fmtRate(cCR(base))}</td><td class="num">${fmtInt(base[CM.BUY])}</td>
-      <td class="num">${cUvV(base) == null ? "—" : "¥" + cUvV(base).toFixed(2)}</td>
-      <td class="num">${fmtRate(cAdd(base))}</td>
-      ${hasYoy ? '<td class="num"></td><td class="num"></td>' : ""}</tr>`;
-    $("#tbl-ch3").innerHTML = head + `<tbody>${view.length ? body + more + totRow
-      : `<tr><td colspan="${cols}" class="tempty">没有符合条件的三级来源</td></tr>`}</tbody>`;
-    tfNote("#ch3-hint", tfOn(tCh3)
-      ? `筛选后 <b>${view.length}</b> / ${l3rows.length} 个三级来源，占比与合计按筛选后重算（点二级表某行可一键聚焦）`
-      : `${l3secs.length} 个二级渠道下共 ${l3rows.length} 个三级来源，用于横向比效率；占比分母为三级合计`);
+      <td class="num">${cAov(base) ? "¥" + Math.round(cAov(base)).toLocaleString("zh-CN") : "—"}</td>
+      <td class="num">${cUvV(base) == null ? "—" : "¥" + cUvV(base).toFixed(1)}</td>
+      <td class="num">${fmtRate1(cAdd(base))}</td><td class="num">${fmtRate1(cNew(base))}</td>
+      <td class="num"></td><td class="num"></td></tr>`;
+    $("#tbl-ch2").innerHTML = head + `<tbody>${view.length ? body + totRow
+      : `<tr><td colspan="14" class="tempty">${EMPTY_CH}</td></tr>`}</tbody>`;
+    tfNote("#ch2-hint", tfOn(tCh2)
+      ? `筛选后 <b>${view.length}</b> / ${e2.length} 个二级渠道，占比与合计按筛选后重算`
+      : `点一级行展开二级、点二级行展开三级；一级行为其下二级汇总（层级2 口径）`);
 
-    /* 缺口说明：这部分是这张表最容易误读的地方，必须写在表下面 */
-    const gRate = v => fmtRate(t2[CM.GMV] ? v / t2[CM.GMV] : null);
-    $("#ch3-gap").innerHTML = noL3.length
-      ? `<span class="dim">（全量口径，不随上方筛选变化）</span><b>这张表不能当流量全貌看。</b>`
-        + `三级只覆盖 ${l3secs.length} 个二级渠道，三级 GMV 合计 ${fmtMoney(l3all[CM.GMV])}，只是二级的 ${gRate(l3all[CM.GMV])}。`
-        + `缺口来自 ${noL3.length} 个<b>有成交但没有三级细分</b>的二级渠道（合计 ${fmtMoney(noL3Gmv)}、占二级 GMV ${gRate(noL3Gmv)}），`
-        + `最大四个：${noL3.slice(0, 4).map(x => `<b>${x.n}</b> ${fmtMoney(x.gmv)}（${gRate(x.gmv)}）`).join("、")}。`
-        + `<br>另外，在有三级细分的渠道里，三级是更细的触点归因、会重复计数，合计<b>反而高于</b>二级`
-        + `（UV ${fmtRate(l3secUv ? l3all[CM.UV] / l3secUv : null)}、GMV ${fmtRate(l3secGmv ? l3all[CM.GMV] / l3secGmv : null)}），`
-        + `<b>所以三级与二级之间不存在「父子加总」关系</b>，只能各自内部横比。`
-      : "";
+    /* 一级行：整表重绘（要一次插/删多行）；二级行：只动本行下面那块三级面板 */
+    $$("#tbl-ch2 tr.exp").forEach(tr => tr.onclick = () => {
+      const lv = tr.dataset.lv;
+      const k = tr.dataset.k;
+      if (lv === "1") {
+        if (!Array.isArray(st.open1)) st.open1 = [];
+        st.open1 = st.open1.includes(k) ? st.open1.filter(x => x !== k) : st.open1.concat([k]);
+        saveState("channel");
+        paintCh2(); syncCh2Bar();
+        return;
+      }
+      const kids = l3BySec.get(k) || [];
+      if (!kids.length) return;
+      const next = tr.nextElementSibling;
+      const isOpen = next && next.classList.contains("sub3");
+      if (!Array.isArray(st.open3)) st.open3 = [];
+      if (isOpen) {
+        next.remove();
+        tr.classList.remove("open");
+        st.open3 = st.open3.filter(x => x !== k);
+      } else {
+        const sec = a2.get(k);
+        tr.insertAdjacentHTML("afterend", sub3(k, sec));
+        tr.classList.add("open");
+        if (!st.open3.includes(k)) st.open3.push(k);
+      }
+      saveState("channel");
+      syncCh2Bar();
+    });
   };
-  const tCh3 = tfBar({
-    host: "#tb-ch3", page: "channel", ns: "ch3", tableSel: "#tbl-ch3",
-    dims: DIM_CH3, sizes: [30, 100, 0], defSize: 0, defSort: "uv",
-    ph: "搜索三级来源 / 二级渠道", paint: paintCh3
-  });
-  paintCh3();
+  const tCh2 = tfBar({ host: "#tb-ch2", page: "channel", ns: "ch2", tableSel: "#tbl-ch2",
+    dims: DIM_CH2, defSort: "uv", ph: "搜索二级渠道 / 大类", paint: paintCh2 });
+  paintCh2();
+
+  /* 展开状态的操作条：一次展开几十个面板会很重，给个「全部收起」兜底 */
+  const syncCh2Bar = () => {
+    const host = $("#tb-ch2");
+    if (!host) return;
+    const hd = host.closest(".sec-hd");
+    if (!hd) return;
+    let bar = document.getElementById("ch2-bar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "ch2-bar"; bar.className = "cmp-bar";
+      hd.parentNode.insertBefore(bar, hd.nextSibling);
+    }
+    const n1 = (st.open1 || []).length, n3 = (st.open3 || []).length;
+    bar.innerHTML = `<span class="cmp-l">下钻</span>`
+      + (n1 || n3
+        ? `<button type="button" class="cmp-b on" data-a="all">收起全部（一级 ${n1} 个 · 三级 ${n3} 个）</button>`
+        : `<span class="cmp-b" style="cursor:default;border-style:dashed">点一级行看二级、点二级行看三级</span>`)
+      + `<span class="cmp-h">三级为触点归因，与二级不是父子加总，只在同一二级内部横比</span>`;
+    const b = bar.querySelector("button[data-a]");
+    if (b) b.onclick = () => {
+      st.open1 = []; st.open3 = [];
+      saveState("channel");
+      paintCh2(); syncCh2Bar(); applyFold($("#tbl-ch2"));
+    };
+  };
+
+  syncCh2Bar();
+
+  /* ---------- 自定义类目流量（第 6 条） ----------
+     「流量来源匹配表」把三级来源重挂到 自定义类目 / 自定义二级类目。
+     这是与官方三层并行的另一套分类视角：同一批流量换一种切法看结构，
+     两套口径互为校验（官方层级看渠道从哪来，自定义类目看业务怎么归类）。 */
+  const FC = C.flowcat || [];
+  const fcRows2 = (() => {
+    const m = chAgg(FC, x => x.c1 + " ||| " + x.c2, from, to);
+    const my = chAgg(FC, x => x.c1 + " ||| " + x.c2, yFrom, yTo);
+    const out = [];
+    m.forEach((o, k) => {
+      const [c1, c2] = k.split(" ||| ");
+      out.push({ k, c1, c2, o, oy: my.get(k) || null });
+    });
+    return out.sort((a, b) => b.o[CM.UV] - a.o[CM.UV]);
+  })();
+  const fcC1 = (C.flowcat_names && C.flowcat_names.c1) || [...new Set(fcRows2.map(r => r.c1))];
+  const fcC2 = (C.flowcat_names && C.flowcat_names.c2) || [...new Set(fcRows2.map(r => r.c2))];
+  const DIM_FC = [
+    { key: "c1s", label: "自定义类目", options: fcC1, get: r => r.c1 },
+    { key: "c2s", label: "自定义二级类目", options: fcC2, get: r => r.c2 }
+  ];
+  const SORT_FC = {
+    uv: r => r.o[CM.UV], gmv: r => r.o[CM.GMV], cr: r => cCR(r.o),
+    buy: r => r.o[CM.BUY], uvv: r => cUvV(r.o), add: r => cAdd(r.o)
+  };
+  const paintFc = () => {
+    const view = tfOrder(tFc, tfFilter(tFc, DIM_FC, fcRows2, r => `${r.c1} ${r.c2}`), "uv", SORT_FC);
+    if (!view.length) {
+      $("#tbl-fc").innerHTML = `<tbody><tr><td colspan="14" class="tempty">${EMPTY_CH}</td></tr></tbody>`;
+      tfNote("#fc-hint", "本区间没有流量数据");
+      return;
+    }
+    const base = chSum(new Map(view.map(r => [r.k, r.o])));
+    const head = `<thead><tr><th>自定义类目</th><th>自定义二级类目</th>`
+      + tfTh(tFc, "uv", "UV") + tfTh(tFc, "", "UV 占比") + tfTh(tFc, "gmv", "GMV")
+      + tfTh(tFc, "", "GMV 占比") + tfTh(tFc, "cr", "CR") + tfTh(tFc, "buy", "支付买家数")
+      + tfTh(tFc, "", "客单价") + tfTh(tFc, "uvv", "UV 价值") + tfTh(tFc, "add", "加购率")
+      + tfTh(tFc, "", "新客率", "÷ 本行UV") + tfTh(tFc, "", "UV 同比") + tfTh(tFc, "", "GMV 同比")
+      + `</tr></thead>`;
+    const gm = new Map();
+    view.forEach(r => {
+      if (!gm.has(r.c1)) gm.set(r.c1, []);
+      gm.get(r.c1).push(r);
+    });
+    const open = new Set(st.fcOpen || []);
+    const foldOy = rows => {
+      const acc = { uv: 0, gmv: 0 };
+      let hit = 0;
+      rows.forEach(r => { if (r.oy) { hit++; acc.uv += r.oy[CM.UV] || 0; acc.gmv += r.oy[CM.GMV] || 0; } });
+      return hit ? acc : null;
+    };
+    let body = "";
+    [...gm.entries()]
+      .map(([c1, rows]) => ({ c1, rows, o: chSum(new Map(rows.map(r => [r.k, r.o]))) }))
+      .sort((a, b) => b.o[CM.UV] - a.o[CM.UV])
+      .forEach(g => {
+        const y = foldOy(g.rows);
+        /* 只有一个二级、且二级名与一级同名 → 这一层没有信息量，不做成可展开，
+           否则点开只有一个「推荐」挂在「推荐」下面，反而让人怀疑是不是重复计算 */
+        const flat = g.rows.length === 1 && g.rows[0].c2 === g.c1;
+        const isOpen = !flat && open.has(g.c1);
+        body += `<tr class="${flat ? "" : "exp "}lv1 ${isOpen ? "open" : ""}" data-c1="${g.c1}"`
+          + (flat ? "" : ` title="点开看 ${g.c1} 下的 ${g.rows.length} 个二级类目${isOpen ? "（再点收起）" : ""}"`) + `>`
+          + `<td>${g.c1}</td><td><span class="tag-lv">一级</span>`
+          + (flat ? "" : `<span class="cat-tag">${g.rows.length} 个二级</span>`)
+          + `</td>`
+          + chCells(g.o, base, y ? y.uv : null, y ? y.gmv : null) + `</tr>`;
+        if (!isOpen) return;
+        g.rows.forEach(r => {
+          body += `<tr class="lv2"><td></td><td><span class="fc-sub">└</span>${r.c2}<span class="tag-lv" style="margin-left:6px">二级</span></td>`
+            + chCells(r.o, base, r.oy ? r.oy[CM.UV] : null, r.oy ? r.oy[CM.GMV] : null) + `</tr>`;
+        });
+      });
+    const totRow = `<tr class="total"><td>合计<span class="dim" style="margin-left:6px">${view.length} 个二级类目</span></td><td></td>`
+      + chCells(base, base, null, null) + `</tr>`;
+    $("#tbl-fc").innerHTML = head + `<tbody>${body}${totRow}</tbody>`;
+    tfNote("#fc-hint", tfOn(tFc)
+      ? `筛选后 <b>${view.length}</b> / ${fcRows2.length} 个「类目 × 二级」组合，占比与合计按筛选后重算`
+      : `按「流量来源匹配表」归类，${fcC1.length} 个自定义类目；点类目行展开二级`);
+    $$("#tbl-fc tr.exp").forEach(tr => tr.onclick = () => {
+      const c1 = tr.dataset.c1;
+      if (!Array.isArray(st.fcOpen)) st.fcOpen = [];
+      st.fcOpen = st.fcOpen.includes(c1) ? st.fcOpen.filter(x => x !== c1) : st.fcOpen.concat([c1]);
+      saveState("channel");
+      paintFc();
+    });
+  };
+  const tFc = tfBar({ host: "#tb-fc", page: "channel", ns: "fc", tableSel: "#tbl-fc",
+    dims: DIM_FC, defSort: "uv", ph: "搜索类目 / 二级类目", paint: paintFc });
+  paintFc();
 
   /* ---------- 口径说明 ---------- */
-  $("#note-channel").innerHTML = `<b>口径</b>：来自「二级渠道流量数据源」，按<b>每一次访问来源</b>归属；CR = 支付买家数 ÷ 访客数，UV 价值 = GMV ÷ 访客数。
-    <br><b>三层是父子关系，不能相加</b>：层级1（一级汇总）→ 层级2（二级渠道）→ 层级3（细分，${l3secKeys.size ? `仅覆盖 ${l3secKeys.size} 个二级渠道` : "本区间无三级数据"}）。全表求和会重复计数 3 次（实测 +174%）。
-    <br><b>GMV 归因两头都要注意</b>：层级1 约为店铺的 85%（有未归因成交，偏少）；层级2 达 142%（一单多来源重复计，偏多）。所以<b>一级占比可直接读</b>，<b>二级 / 三级占比的分母是层级合计、不是店铺</b>，只用于排名和比效率。
-    <br><b>UV 同理</b>：渠道 UV 合计高于店铺 UV（一人多来源重复计），且多日区间是「日累加人次」，本页不与业绩达成页的 UV 绝对值对比。
-    <br><b>大类</b>（自主 / 搜索 / 推荐 / 付费 / 直播 / 其他）按「流量来源匹配表」归类，覆盖 42/56 个二级渠道，其余兜底（广告→付费、平台→其他）。`;
 }
 
 /* =========================================================
@@ -2446,6 +2690,14 @@ const prodCell = (info, id) => `<td class="pcell"><span class="pname">${cleanNam
   + `<span class="pid"><i>ID</i>${id}</span></td>`;
 const pctOf = (a, b) => (b ? a / b : null);
 const aov = r => (r.buyers ? r.gmv / r.buyers : null);
+/* 空行判定：区间内没有成交、没有投放、也没有退款，只剩几十个访客。
+   这类行（「其他」「ALMOND」「P1 24寸白」这种）在表里只能贡献一排 0，
+   把篇幅拉长、还让人以为有新东西，直接从数据源里剔掉、不渲染。
+   · 刻意不看 UV —— 有 UV 但零成交，恰好就是这类僵尸行，正是要去掉的
+   · 也刻意不看条数 n —— n 只说明匹配表里挂了几个 SKU，不代表有经营
+   调用处若还要照顾「上期/同期有数」的情况，再叠加基期判断（见链接明细）。 */
+const EMPTY_F = ["ship", "gmv", "only", "ret", "refund", "spend", "buyers"];
+const isEmptyAgg = o => !!o && !EMPTY_F.some(k => (o[k] || 0) > 0);
 
 function kpiCard(l, v, sub, badge) {
   return `<div class="kpi">
@@ -2671,9 +2923,6 @@ function renderRefundSku() {
   paintLine();
 
 
-  $("#note-refund-sku").innerHTML = `<b>口径</b>：来自「退款数据源-单品」，按<b>商品ID × 日期</b>打平，退款按订单支付日归因，与「退款数透」页同源（全期实测差 0.002%）。退款率 =（仅退款＋退货退款）÷ GMV。
-    <br><b>区间不要太短</b>：退款晚于支付，区间越短退款率波动越大，看趋势请用 90 天以上区间。退款明细自 2025-01 起，跨到 2026-11-30 的区间少这一天。
-    <br><b>表内筛选</b>（关键词 / 大类 / 产品线 / 链接分类 / 排序 / 行数）只收窄下面这张表，不影响上方 KPI 与图表；退款额占比随筛选后重算。${refOK ? "" : `<br><span style="color:#b8442f"><b>本区间无单品退款明细</b>：退款源始于 ${covFrom("refund")}，指标一律显示「—」，不按 0 处理。</span>`}`;
 }
 
 /* =========================================================
@@ -2723,16 +2972,20 @@ function renderProduct() {
     kpiCard("TOP10 链接集中度", fmtRate(pctOf(top10, ship)), `前 10 条合计 ${fmtMoney(top10)}　有发货 ${fmtInt(adv.length)} 条`)
   ].join("");
 
-  /* 产品线 / 大类分组 */
+  /* 产品线 / 大类分组
+     空产品线（整段零成交 / 零投放 / 零退款，只剩几个访客）不进图也不进表：
+     它们在图尾画一根 0 宽的柱、在表尾占一行 0，只拉长篇幅 */
   const byProd = groupRows(rows, r => r.info.prod || "未分类");
-  const prodLine = [...byProd.values()].sort((a, b) => b.ship - a.ship);
+  const prodLine = [...byProd.values()].filter(o => !isEmptyAgg(o)).sort((a, b) => b.ship - a.ship);
   /* 左侧条形图按「产品线」画，不拆大类，保持一条产品线一根柱 */
   const topLine = prodLine.slice(0, 12);
   /* 下方汇总表按「大类 × 产品线」分组：匹配表里 P1 与「其他」同时含行李箱和包袋商品，
      硬塞一个大类等于编数据，拆成两行如实呈现。 */
-  const lineArr = [...groupRows(rows,
+  const lineAll = [...groupRows(rows,
     r => (r.info.cat || "未分类") + " ||| " + (r.info.prod || "未分类")).values()]
     .sort((a, b) => b.ship - a.ship);
+  const lineArr = lineAll.filter(o => !isEmptyAgg(o));
+  const hidLine = lineAll.length - lineArr.length;
 
   $("#lg-pd-line").innerHTML = `<span><i style="background:#c9a962"></i>发货金额</span>
     <span style="margin-left:auto;color:var(--faint)">取前 12 产品线</span>`;
@@ -2764,63 +3017,94 @@ function renderProduct() {
     }
   });
 
-  /* 大类 GSV 对比：按批注「不用饼图、直接数值对比」改成条形数值列表。
-     GSV = GMV − 仅退款 − 退货退款，与业绩达成页同一口径。
-     条形长度 = 占合计 GSV 的比例（不是按最大值归一），否则最长那条永远满格会把占比读错。 */
+  /* 大类 发货 → GSV：一条重叠条看「漏在哪」
+     发货金额 = GMV − 仅退款；GSV = 发货金额 − 退货退款。
+     · 金色全长 = 发货，深色压在上面 = GSV，露出的金色尾巴就是退款损耗 —— 一个形状读完留存
+     · 条形按「最大类目」归一（不是按合计），否则 4 个大类挤在左侧 70% 里，差异看不出来
+     · 数字右对齐成三列，行高固定，不再让数字和条形各走一套宽度
+     · 底部给 GMV → 发货 → GSV 的减法链，把两个退款环节各漏多少拆开 */
   const byCat = groupRows(rows, r => r.info.cat || "未分类");
   const catArr = [...byCat.values()]
+    .filter(o => !isEmptyAgg(o))          // 整类零数据的，不进这条对比条
     .map(o => ({ k: o.k, gsv: o.gmv - o.only - o.ret, gmv: o.gmv, ship: o.ship, only: o.only, ret: o.ret }))
-    .sort((a, b) => b.gsv - a.gsv);
-  const gsvTot = catArr.reduce((s, o) => s + o.gsv, 0);
-  $("#pd-gsv-list").innerHTML = catArr.map((o, i) => {
-    const pct = gsvTot > 0 ? o.gsv / gsvTot : 0;
-    const w = o.gsv > 0 ? Math.max(1.5, pct * 100) : 0;
-    const tip = `GMV ${fmtMoney(o.gmv)}　仅退 ${fmtMoney(o.only)}　退货退 ${fmtMoney(o.ret)}`;
-    return `<div class="gsv-row" title="${tip}">
-      <div class="gsv-top">
-        <span class="gsv-k">${o.k}</span>
-        <span class="gsv-v num">${fmtMoney(o.gsv)}</span>
-        <span class="gsv-p num">${fmtRate(pct)}</span>
-      </div>
-      <div class="gsv-bar"><i style="width:${w.toFixed(1)}%;background:${PAL[i % PAL.length]}"></i></div>
+    .sort((a, b) => b.ship - a.ship);
+  const sumOf = f => catArr.reduce((s2, o) => s2 + (o[f] || 0), 0);
+  const shipTot = sumOf("ship"), gsvTot = sumOf("gsv");
+  const gmvTot = sumOf("gmv"), onlyTot = sumOf("only"), retTot = sumOf("ret");
+  const maxShip = catArr.reduce((mx, o) => Math.max(mx, o.ship), 0);
+  /* 一条条形只有一种基准才读得对：全部按「占发货合计」画。
+     之前按「最大类目」归一，合计（1220.5万 > 926.7万）会超出 100% 被容器截断，
+     看起来和最大类目一样长；改成占合计后，合计天然满格，各段还能直接相加回到 100%。
+     深色 = GSV（留住的），金色 = 退款损耗，两段长度就是这一类的发货构成。
+     极小类目（赠品 0.05%）给 0.6% 的保底宽度，否则整行看着像没数据。 */
+  const wOf = v => (shipTot > 0 && v > 0 ? Math.max(v / shipTot * 100, 0.6) : 0);
+  const lossRate = o => (o.ship > 0 ? 1 - o.gsv / o.ship : null);
+  const gsvRow = (o, cls) => {
+    const loss = lossRate(o);
+    const lost = Math.max(o.ship - o.gsv, 0);
+    const tip = `${o.k}\nGMV ${fmtMoney(o.gmv)}　仅退款 ${fmtMoney(o.only)}　退货退款 ${fmtMoney(o.ret)}`
+      + `\n发货 ${fmtMoney(o.ship)}（占 ${fmtRate(shipTot ? o.ship / shipTot : null)}）`
+      + `　GSV ${fmtMoney(o.gsv)}　损耗 ${fmtMoney(lost)}`;
+    return `<div class="gsv-row${cls || ""}" title="${tip}">
+      <span class="gsv-k">${o.k}</span>
+      <span class="gsv-track"><i class="b-gsv" style="flex:0 0 ${wOf(o.gsv).toFixed(2)}%"></i>`
+      + `<i class="b-loss" style="flex:0 0 ${wOf(lost).toFixed(2)}%"></i></span>
+      <span class="gsv-v">${fmtMoney(o.ship)}</span>
+      <span class="gsv-v g">${fmtMoney(o.gsv)}</span>
+      <span class="gsv-loss${loss != null && loss <= 0.0005 ? " zero" : ""}">`
+      + `${loss == null ? "—" : (loss <= 0.0005 ? "0.0%" : "−" + (loss * 100).toFixed(1) + "%")}</span>
     </div>`;
-  }).join("") + `<div class="gsv-row gsv-sum">
-      <div class="gsv-top">
-        <span class="gsv-k">合计</span>
-        <span class="gsv-v num">${fmtMoney(gsvTot)}</span>
-        <span class="gsv-p num"><em>占GMV</em>${fmtRate(T.gmv ? gsvTot / T.gmv : null)}</span>
-      </div>
-    </div>`;
+  };
+  $("#pd-gsv-list").innerHTML =
+    `<div class="gsv-hd"><span>大类</span><span>条形＝占发货合计　深色＝GSV、金色＝退款损耗</span>`
+    + `<span>发货</span><span>GSV</span><span>损耗率</span></div>`
+    + catArr.map(o => gsvRow(o)).join("")
+    + gsvRow({ k: "合计", ship: shipTot, gsv: gsvTot, gmv: gmvTot, only: onlyTot, ret: retTot }, " gsv-sum")
+    + `<div class="gsv-bridge">`
+    + `GMV <b>${fmtMoney(gmvTot)}</b><em>−仅退</em>${fmtMoney(onlyTot)}<span class="ar">→</span>发货 <b>${fmtMoney(shipTot)}</b>`
+    + `<em>−退货退</em>${fmtMoney(retTot)}<span class="ar">→</span>GSV <b>${fmtMoney(gsvTot)}</b>`
+    + `</div>`;
 
-  /* 链接明细（表内筛选：产品线 / 关键词 / 表头排序 / 行数；含环同比多字段）
-     分组键用匹配表的「透视列」而非「细分」：细分会把同一条链接的 25 秋冬 / 26 秋冬拆成两行，
-     透视列合并后 114 个分组降到 78 个，才是「一条链接」的真实口径。 */
-  const linkKey = r => (r.info.prod || "未分类") + " ||| " + (r.info.pivot || r.info.sub || "未分类");
+  /* 链接明细：大类 → 产品线 → 链接 三层，同环比紧跟各自指标
+     原来把 4 个字段的环比、同比全堆在指标列前面，"指标在这一段、变化在那一大段"，
+     看一条链接要在表头来回跳。现在按业务给的那张表排：指标后面直接跟它的环比 / 同比；
+     组末给「产品线汇总」、大类末给「大类汇总」、表尾 TTL，从上往下就能从大类读到链接。 */
+  const linkKey = r => (r.info.cat || "未分类") + " ||| " + (r.info.prod || "未分类")
+    + " ||| " + (r.info.pivot || r.info.sub || "未分类");
   const byLink = groupRows(rows, linkKey);
-  const linkArr = [...byLink.values()].sort((a, b) => b.ship - a.ship);
+  const linkAll = [...byLink.values()].sort((a, b) => b.ship - a.ship);
 
   /* 同环比：同一分组键在「上一等长区间」与「去年同期」的对应值
      - 区间取 periodCompare()，与「业绩达成」的环比/同比窗口同源（按月时取完整自然月）
      - skuAgg 内部套用顶部维度筛选（dimOk），保证对比口径与主表一致
-     - 上期缺该链接 → 基数记 0，由 yoyCell 显示「—」（新链接无基准，不编百分比）
-     条件里要 4 个字段（发货金额 / UV / CR / 客单价），所以基线存整个聚合对象，
-     不能像原来那样只存 ship。 */
+     - 上期缺该链接 → 基数记 0，由 yoyCell 显示「—」（新链接无基准，不编百分比） */
   const pc = periodCompare(KEY);
+  /* withAd 必须跟主表一致（true）：基线里没有 spend 的话，「投放金额环比」永远算不出来，
+     只会显示一排「—」。上期没有投放数据的月份，adOK 内部会把 spend 记 0，由 yoyCell 判空。 */
   const aggMapOf = (a, b) => {
     if (!a || !b || DIDX[a] == null || DIDX[b] == null) return null;
     const m = new Map();
-    groupRows(skuRows(skuAgg(a, b, false)), linkKey).forEach((o, k) => m.set(k, o));
+    let src;
+    try { src = skuRows(skuAgg(a, b, true)); }
+    catch (e) { console.error(e); src = skuRows(skuAgg(a, b, false)); }
+    groupRows(src, linkKey).forEach((o, k) => m.set(k, o));
     return m;
   };
   const yFrom = shiftYear(st.from), yTo = shiftYear(st.to);
   const momMap = aggMapOf(pc.mFrom, pc.mTo), yoyMap = aggMapOf(yFrom, yTo);
+  /* 空链接不渲染：本期、上期、同比基期都没有成交/投放/退款的行（只有几个 UV），
+     留着只是一排 0 + 一排「—」。基期有数的空行必须留 —— 「这条链接归零了」本身是结论。 */
+  const baseHas = (mp, o) => { const b = mp && mp.get(o.k); return !!b && !isEmptyAgg(b); };
+  const linkArr = linkAll.filter(o => !isEmptyAgg(o) || baseHas(momMap, o) || baseHas(yoyMap, o));
+  const hidLink = linkAll.length - linkArr.length;
   const hasMom = !!momMap, hasYoy = !!yoyMap;
   /* 环比 / 同比可比的字段。CR 与客单价是比率，比的是相对变化，不能直接相减 */
   const CMP_F = [
     { k: "ship", t: "发货金额" },
     { k: "uv", t: "UV" },
     { k: "cr", t: "CR" },
-    { k: "aov", t: "客单价" }
+    { k: "aov", t: "客单价" },
+    { k: "spend", t: "投放金额" }
   ];
   const cmpVal = (o, fk) => {
     if (!o) return null;
@@ -2828,13 +3112,15 @@ function renderProduct() {
     if (fk === "uv") return o.uv;
     if (fk === "cr") return o.uv ? o.buyers / o.uv : null;
     if (fk === "aov") return o.buyers ? o.gmv / o.buyers : null;
+    if (fk === "spend") return adOK ? (o.spend || 0) : null;
     return null;
   };
-  /* 表格长度靠这里控制：默认只看发货金额（与原版一致），要更多字段再勾 */
+  /* 表格长度靠这里控制：默认只看发货金额，要更多字段再勾 */
   if (!Array.isArray(st.linkCmp) || !st.linkCmp.length) st.linkCmp = ["ship"];
   if (st.linkShowMom == null) st.linkShowMom = true;
   if (st.linkShowYoy == null) st.linkShowYoy = true;
   const cmpPick = CMP_F.filter(f => st.linkCmp.includes(f.k));
+  const cmpPickSet = new Set(cmpPick.map(f => f.k));
   const showMom = hasMom && st.linkShowMom;
   const showYoy = hasYoy && st.linkShowYoy;
   /* 排序跟随第一个选中的字段，避免「切了字段但排序还按发货金额」的错位感 */
@@ -2844,8 +3130,12 @@ function renderProduct() {
     return (c != null && c > 0 && v != null) ? v / c - 1 : null;
   };
 
-  const prodOpts = [...new Set(linkArr.map(o => o.k.split(" ||| ")[0]))].sort();
-  const DIM_LINK = [{ key: "prods", label: "产品线", options: prodOpts, get: o => o.k.split(" ||| ")[0] }];
+  const catOptsL = [...new Set(linkArr.map(o => o.k.split(" ||| ")[0]))].sort();
+  const prodOpts = [...new Set(linkArr.map(o => o.k.split(" ||| ")[1]))].sort();
+  const DIM_LINK = [
+    { key: "cats2", label: "大类", options: catOptsL, get: o => o.k.split(" ||| ")[0] },
+    { key: "prods", label: "产品线", options: prodOpts, get: o => o.k.split(" ||| ")[1] }
+  ];
   const SORT_LINK = {
     ship: o => o.ship, spend: o => o.spend, uv: o => o.uv, gmv: o => o.gmv,
     sref: o => (o.ship ? o.ret / o.ship : null),      // 发货退款率
@@ -2853,98 +3143,128 @@ function renderProduct() {
     mom: o => hasMom ? chgOf(o, momMap.get(o.k), cmpFirst) : null,
     yoy: o => hasYoy ? chgOf(o, yoyMap.get(o.k), cmpFirst) : null
   };
+
+  /* 小计行要用的字段一次加完；uvMiss / n 一起带过来，uvNul 才判得对（否则缺 UV 会渲染成 0） */
+  const foldRows = list => {
+    const o = { n: 0, uvMiss: 0, ship: 0, gmv: 0, only: 0, ret: 0, uv: 0, buyers: 0, spend: 0 };
+    list.forEach(r => {
+      o.n += (r.n || 1);
+      o.uvMiss += (r.uvMiss || 0);
+      o.ship += r.ship || 0; o.gmv += r.gmv || 0; o.only += r.only || 0; o.ret += r.ret || 0;
+      o.uv += r.uv || 0; o.buyers += r.buyers || 0; o.spend += r.spend || 0;
+    });
+    return o;
+  };
+  /* 小计行的同环比基线：把其下各行在上期 / 同期的值再加总 */
+  const foldMap = (mp, list) => {
+    if (!mp) return null;
+    const acc = { ship: 0, uv: 0, buyers: 0, gmv: 0, spend: 0 };
+    let hit = 0;
+    list.forEach(r => { const b = mp.get(r.k); if (b) { hit++; for (const k in acc) acc[k] += (b[k] || 0); } });
+    return hit ? acc : null;
+  };
+
+  /* 列定义：顺序即业务表里的顺序，环比 / 同比紧跟在自己那个指标后面插 */
+  const COLS = [
+    { t: "发货金额", sort: "ship", cmp: "ship", v: o => fmtMoney(o.ship) },
+    { t: "发货占比", sub: "÷ 合计", v: (o, b) => fmtRate0(pctOf(o.ship, b.ship)) },
+    { t: "投放金额", sort: "spend", cmp: "spend", v: o => (adOK ? fmtMoney(o.spend) : "—") },
+    { t: "投放费率", sub: "投放÷发货", v: o => (adOK ? fmtRate0(pctOf(o.spend, o.ship)) : "—") },
+    { t: "UV", sort: "uv", cmp: "uv", v: o => uvTxt(o) },
+    { t: "CR", cmp: "cr", v: o => crTxt(o) },
+    { t: "客单价", cmp: "aov", v: o => (o.buyers ? "¥" + Math.round(o.gmv / o.buyers).toLocaleString("zh-CN") : "—") },
+    { t: "发货退款率", sub: "退货退÷发货", sort: "sref", v: o => (refOK ? fmtRate(pctOf(o.ret, o.ship)) : "—") },
+    { t: "GSV", sub: "GMV−退款", sort: "gsv", v: o => (refOK ? fmtMoney(o.gmv - o.only - o.ret) : "—") }
+  ];
   const paintLink = () => {
-    let view = tfOrder(tLink, tfFilter(tLink, DIM_LINK, linkArr, o => o.k.replace(" ||| ", " ")), "ship", SORT_LINK);
-    /* 分类汇总：把同一产品的链接聚成一块。组间按该产品发货额降序，组内保持当前排序
-       （Array.sort 稳定，所以组内顺序不会被打乱）。
-       不新增行、不改行数——上面那层折叠逻辑按行数工作，插小计行会让它算错。 */
-    const grpOn = st.linkGrp !== false;
-    if (grpOn) {
-      const gsum = new Map();
-      view.forEach(o => { const p = o.k.split(" ||| ")[0]; gsum.set(p, (gsum.get(p) || 0) + o.ship); });
-      view = view.slice().sort((a, b) => {
-        const pa = a.k.split(" ||| ")[0], pb = b.k.split(" ||| ")[0];
-        return pa === pb ? 0 : gsum.get(pb) - gsum.get(pa);
-      });
-    }
+    const view = tfOrder(tLink, tfFilter(tLink, DIM_LINK, linkArr,
+      o => o.k.replace(/ \|\|\| /g, " ")), "ship", SORT_LINK);
     const shown = tLink.size > 0 ? view.slice(0, tLink.size) : view;
-    const sub = k => tfSum(view, o => o[k]);
-    const vShip = sub("ship"), vSpend = sub("spend"), vGMV = sub("gmv"), vUV = sub("uv"), vBuy = sub("buyers");
-    const vRet = sub("ret"), vOnly = sub("only"), vGsv = vGMV - vOnly - vRet;
-    /* 合计行的环同比基线：把「筛选后各行在上期/同期」的聚合值再加总 */
-    const baseSum = mp => {
-      if (!mp) return null;
-      const acc = { ship: 0, uv: 0, buyers: 0, gmv: 0 };
-      view.forEach(o => { const b = mp.get(o.k); if (b) for (const k in acc) acc[k] += (b[k] || 0); });
-      return acc;
-    };
-    const bMom = showMom ? baseSum(momMap) : null;
-    const bYoy = showYoy ? baseSum(yoyMap) : null;
-    const cmpCols = cmpPick.length * ((showMom ? 1 : 0) + (showYoy ? 1 : 0));
-    const cols = 11 + cmpCols;
+    const base = foldRows(view);
     const perMom = `${pc.mFrom.slice(2)}~${pc.mTo.slice(2)}`;
     const perYoy = `${yFrom.slice(2)}~${yTo.slice(2)}`;
-    const head = `<thead><tr><th>产品</th><th>链接</th>`
-      + tfTh(tLink, "ship", "发货金额") + tfTh(tLink, "", "发货占比", "÷ 合计")
-      + (showMom ? cmpPick.map((f, i) =>
-          tfTh(tLink, i === 0 ? "mom" : "", `${f.t}环比`, i === 0 ? perMom : "")).join("") : "")
-      + (showYoy ? cmpPick.map((f, i) =>
-          tfTh(tLink, i === 0 ? "yoy" : "", `${f.t}同比`, i === 0 ? perYoy : "")).join("") : "")
-      + tfTh(tLink, "spend", "投放金额")
-      + tfTh(tLink, "", "投放费率", "投放÷发货") + tfTh(tLink, "uv", "UV") + tfTh(tLink, "", "CR")
-      + tfTh(tLink, "", "客单价")
-      + tfTh(tLink, "sref", "发货退款率", "退货退÷发货")
-      + tfTh(tLink, "gsv", "GSV金额", "GMV−退款") + `</tr></thead>`;
-    /* 组小计：该产品在「筛选后全部行」里的条数与发货占比 */
-    const pStat = new Map();
-    view.forEach(o => {
-      const p = o.k.split(" ||| ")[0];
-      const s = pStat.get(p) || { n: 0, ship: 0 };
-      s.n++; s.ship += o.ship; pStat.set(p, s);
+    const nCmp = cmpPick.length * ((showMom ? 1 : 0) + (showYoy ? 1 : 0));
+    const cols = 2 + COLS.length + nCmp;
+
+    const cellsOf = (o, momObj, yoyObj) => {
+      let s = "";
+      COLS.forEach(c => {
+        s += `<td class="num">${c.v(o, base)}</td>`;
+        if (!c.cmp || !cmpPickSet.has(c.cmp)) return;
+        if (showMom) s += `<td class="num">${yoyCell(cmpVal(o, c.cmp), cmpVal(momObj, c.cmp) || 0)}</td>`;
+        if (showYoy) s += `<td class="num">${yoyCell(cmpVal(o, c.cmp), cmpVal(yoyObj, c.cmp) || 0)}</td>`;
+      });
+      return s;
+    };
+
+    let head = `<thead><tr><th>产品</th><th class="tl">链接</th>`;
+    COLS.forEach(c => {
+      head += tfTh(tLink, c.sort || "", c.t, c.sub || "");
+      if (c.cmp && cmpPickSet.has(c.cmp)) {
+        if (showMom) head += tfTh(tLink, c.cmp === cmpFirst ? "mom" : "", `${c.t}环比`, c.cmp === cmpFirst ? perMom : "");
+        if (showYoy) head += tfTh(tLink, c.cmp === cmpFirst ? "yoy" : "", `${c.t}同比`, c.cmp === cmpFirst ? perYoy : "");
+      }
     });
-    const pSeen = new Set();
-    const body = shown.map(o => {
-      const [p2, s2] = o.k.split(" ||| ");
-      const ps = pStat.get(p2) || { n: 0, ship: 0 };
-      let pcell;
-      if (!grpOn) pcell = `<td>${p2}</td>`;
-      else if (!pSeen.has(p2)) {
-        pSeen.add(p2);
-        pcell = `<td class="pcell"><b>${p2}</b><em>${ps.n} 条 · 占发货 ${fmtRate0(pctOf(ps.ship, vShip))}</em></td>`;
-      } else pcell = `<td class="pcell"></td>`;
-      return `<tr>${pcell}<td>${s2}</td>
-        <td class="num">${fmtMoney(o.ship)}</td>
-        <td class="num">${fmtRate0(pctOf(o.ship, vShip))}</td>
-        ${showMom ? cmpPick.map(f =>
-          `<td class="num">${yoyCell(cmpVal(o, f.k), cmpVal(momMap.get(o.k), f.k) || 0)}</td>`).join("") : ""}
-        ${showYoy ? cmpPick.map(f =>
-          `<td class="num">${yoyCell(cmpVal(o, f.k), cmpVal(yoyMap.get(o.k), f.k) || 0)}</td>`).join("") : ""}
-        <td class="num">${adOK ? fmtMoney(o.spend) : "—"}</td>
-        <td class="num">${adOK ? fmtRate0(pctOf(o.spend, o.ship)) : "—"}</td>
-        <td class="num">${uvTxt(o)}</td>
-        <td class="num">${crTxt(o)}</td>
-        <td class="num">${o.buyers ? "¥" + Math.round(o.gmv / o.buyers).toLocaleString("zh-CN") : "—"}</td>
-        <td class="num">${refOK ? fmtRate(pctOf(o.ret, o.ship)) : "—"}</td>
-        <td class="num">${refOK ? fmtMoney(o.gmv - o.only - o.ret) : "—"}</td></tr>`;
-    }).join("");
+    head += `</tr></thead>`;
+
+    const grpOn = st.linkGrp !== false;
+    let body = "";
+    if (!grpOn) {
+      shown.forEach(o => {
+        const [c0, p0, n0] = o.k.split(" ||| ");
+        body += `<tr><td>${p0}<span class="cell-sub">${c0}</span></td><td>${n0}</td>`
+          + cellsOf(o, momMap.get(o.k), yoyMap.get(o.k)) + `</tr>`;
+      });
+    } else {
+      /* 大类 → 产品线 → 链接；两级顺序都按发货额降序，和上面条形图的读法一致 */
+      const byCat = new Map();
+      shown.forEach(o => {
+        const [c0, p0] = o.k.split(" ||| ");
+        if (!byCat.has(c0)) byCat.set(c0, new Map());
+        const pm = byCat.get(c0);
+        if (!pm.has(p0)) pm.set(p0, []);
+        pm.get(p0).push(o);
+      });
+      const catList = [...byCat.entries()]
+        .map(([c0, pm]) => {
+          const all = [...pm.values()].flat();
+          return { c0, pm, all, sum: foldRows(all) };
+        })
+        .sort((a, b) => b.sum.ship - a.sum.ship);
+      catList.forEach(cat => {
+        const prodList = [...cat.pm.entries()]
+          .map(([p0, list]) => ({ p0, list, sum: foldRows(list) }))
+          .sort((a, b) => b.sum.ship - a.sum.ship);
+        prodList.forEach(g => {
+          g.list.forEach((o, i) => {
+            const n0 = o.k.split(" ||| ")[2];
+            const pcell = i === 0
+              ? `<td class="pcell"><b>${g.p0}</b><em>${g.list.length} 条 · 占发货 ${fmtRate0(pctOf(g.sum.ship, base.ship))}</em></td>`
+              : `<td class="pcell"></td>`;
+            body += `<tr>${pcell}<td class="tl">${n0}</td>`
+              + cellsOf(o, momMap.get(o.k), yoyMap.get(o.k)) + `</tr>`;
+          });
+          body += `<tr class="sub"><td class="sum-k"><b>${g.p0} 汇总</b><em>${g.list.length} 条链接</em></td><td></td>`
+            + cellsOf(g.sum, foldMap(momMap, g.list), foldMap(yoyMap, g.list)) + `</tr>`;
+        });
+        body += `<tr class="sub sub-cat"><td class="sum-k"><b>${cat.c0} 汇总</b><em>${prodList.length} 条产品线 · ${cat.all.length} 条链接</em></td><td></td>`
+          + cellsOf(cat.sum, foldMap(momMap, cat.all), foldMap(yoyMap, cat.all)) + `</tr>`;
+      });
+    }
     const more = (tLink.size > 0 && view.length > tLink.size)
-      ? `<tr><td colspan="${cols}" class="tmore">已显示前 ${tLink.size} 行，共 ${view.length} 条符合条件</td></tr>` : "";
-    const totRow = `<tr class="total"><td>合计<span class="dim" style="margin-left:6px">${view.length} 条链接</span></td><td></td>
-      <td class="num">${fmtMoney(vShip)}</td><td class="num">100%</td>
-      ${showMom ? cmpPick.map(f => `<td class="num">${yoyCell(cmpVal({ ship: vShip, uv: vUV, buyers: vBuy, gmv: vGMV }, f.k), cmpVal(bMom, f.k) || 0)}</td>`).join("") : ""}
-      ${showYoy ? cmpPick.map(f => `<td class="num">${yoyCell(cmpVal({ ship: vShip, uv: vUV, buyers: vBuy, gmv: vGMV }, f.k), cmpVal(bYoy, f.k) || 0)}</td>`).join("") : ""}
-      <td class="num">${adOK ? fmtMoney(vSpend) : "—"}</td><td class="num">${adOK ? fmtRate0(pctOf(vSpend, vShip)) : "—"}</td>
-      <td class="num">${uvTotTxt(view, vUV)}</td><td class="num">${crTotTxt(view, vBuy, vUV)}</td>
-      <td class="num">${vBuy ? "¥" + Math.round(vGMV / vBuy).toLocaleString("zh-CN") : "—"}</td>
-      <td class="num">${refOK ? fmtRate(pctOf(vRet, vShip)) : "—"}</td>
-      <td class="num">${refOK ? fmtMoney(vGsv) : "—"}</td></tr>`;
-    $("#tbl-pd-link").innerHTML = head + `<tbody>${view.length ? body + more + totRow
+      ? `<tr><td colspan="${cols}" class="tmore">已显示前 ${tLink.size} 行，共 ${view.length} 条符合条件（占比分母为筛选后全量，各级汇总只统计已显示的行）</td></tr>` : "";
+    /* 各级汇总走「所见即所得」：只算当前显示出来的行，否则 30 行表配一个 78 行的合计会被误读 */
+    const totRow = `<tr class="total"><td>合计<span class="dim" style="margin-left:6px">${shown.length} 条链接</span></td><td></td>`
+      + cellsOf(foldRows(shown), foldMap(momMap, shown), foldMap(yoyMap, shown)) + `</tr>`;
+    $("#tbl-pd-link").innerHTML = head + `<tbody>${shown.length ? body + more + totRow
       : `<tr><td colspan="${cols}" class="tempty">没有符合条件的链接</td></tr>`}</tbody>`;
     const cmpTxt = cmpPick.map(f => f.t).join("、");
+    /* 隐藏行数要写出来，否则「66 条怎么只剩 58 条」会变成对不上账的疑问 */
+    const hidTxt = hidLink ? `　·　另有 ${hidLink} 条区间内零数据的链接已隐藏` : "";
     tfNote("#pd-link-hint", (tfOn(tLink)
-      ? `筛选后 <b>${view.length}</b> / ${linkArr.length} 条链接，占比与合计按筛选后重算`
-      : `产品 × 透视列，按发货金额降序，最多 ${tLink.size > 0 ? tLink.size : "全部"} 行`
-        + `；环同比字段：${cmpTxt}`) + gmvNote);
+      ? `筛选后 <b>${shown.length}</b> / ${linkArr.length} 条链接，占比与汇总按当前视图重算`
+      : `大类 → 产品线 → 链接，按发货金额降序，最多 ${tLink.size > 0 ? tLink.size : "全部"} 行`
+        + `；同环比字段：${cmpTxt}`) + hidTxt + gmvNote);
   };
   const tLink = tfBar({ host: "#tb-pd-link", page: KEY, ns: "link", tableSel: "#tbl-pd-link",
     dims: DIM_LINK, sizes: [30, 50, 100, 0], defSize: 30, defSort: "ship",
@@ -3031,7 +3351,7 @@ function renderProduct() {
       s.n++; s.ship += o.ship; cStat.set(c, s);
     });
     const cSeen = new Set();
-    const body = view.map(o => {
+    const rowHtml = o => {
       const [c2, p2] = o.k.split(" ||| ");
       const cs = cStat.get(c2) || { n: 0, ship: 0 };
       let ccell;
@@ -3051,7 +3371,53 @@ function renderProduct() {
         <td class="num">${o.buyers ? "¥" + Math.round(o.gmv / o.buyers).toLocaleString("zh-CN") : "—"}</td>
         <td class="num">${refOK ? fmtRate(pctOf(o.only + o.ret, o.gmv)) : "—"}</td>${hasDabo ? `<td class="num">${fmtRate(pctOf(o.gmvDabo, o.gmv))}</td>` : ""}
         <td class="num">${fmtInt(o.nAct)}</td></tr>`;
-    }).join("");
+    };
+    /* 大类小计行：原来只在首行写「10 条 · 占发货 74%」，看得到占比看不到金额。
+       小计行把该大类的发货 / GMV / 投放 / 退款按同一套口径再加总一次，放在每组末行。
+       行上打 class="sub"，折叠逻辑不计入数据行，避免 18 行被小计推到 24 行触发折叠。 */
+    const catList = new Map();
+    view.forEach(o => {
+      const c = o.k.split(" ||| ")[0];
+      if (!catList.has(c)) catList.set(c, []);
+      catList.get(c).push(o);
+    });
+    const aggOf = list => {
+      const a = { ship: 0, gmv: 0, only: 0, ret: 0, spend: 0, uv: 0, buyers: 0, gmvDabo: 0, nAct: 0, n: 0, uvMiss: 0 };
+      list.forEach(o => {
+        a.ship += o.ship || 0; a.gmv += o.gmv || 0; a.only += o.only || 0; a.ret += o.ret || 0;
+        a.spend += o.spend || 0; a.uv += o.uv || 0; a.buyers += o.buyers || 0;
+        a.gmvDabo += o.gmvDabo || 0; a.nAct += o.nAct || 0; a.n++;
+        a.uvMiss += uvNul(o) ? 1 : 0;
+      });
+      return a;
+    };
+    const subRow = c2 => {
+      const list = catList.get(c2) || [];
+      const a = aggOf(list);
+      const hasUv = !(a.n && a.uvMiss >= a.n);
+      return `<tr class="sub" data-grp="${c2}">
+        <td class="pcell"><b>${c2}</b><em>大类小计</em></td>
+        <td><em class="sub-lbl">${list.length} 条产品线</em></td>
+        <td class="num">${fmtMoney(a.ship)}</td>
+        <td class="num">${fmtRate0(pctOf(a.ship, vShip))}</td>
+        <td class="num">${fmtMoney(a.gmv)}</td>
+        <td class="num">${adOK ? fmtMoney(a.spend) : "—"}</td>
+        <td class="num">${adOK ? fmtRate(pctOf(a.spend, a.ship)) : "—"}</td>
+        <td class="num">${adOK ? fmtRate(pctOf(a.spend, a.gmv)) : "—"}</td>
+        <td class="num">${hasUv ? fmtInt(a.uv) : "—"}</td>
+        <td class="num">${hasUv && a.uv ? fmtRate(pctOf(a.buyers, a.uv)) : "—"}</td>
+        <td class="num">${a.buyers ? "¥" + Math.round(a.gmv / a.buyers).toLocaleString("zh-CN") : "—"}</td>
+        <td class="num">${refOK ? fmtRate(pctOf(a.only + a.ret, a.gmv)) : "—"}</td>${hasDabo ? `<td class="num">${fmtRate(pctOf(a.gmvDabo, a.gmv))}</td>` : ""}
+        <td class="num">${fmtInt(a.nAct)}</td></tr>`;
+    };
+    const showSub = st.catSum !== false;
+    let body = "";
+    view.forEach((o, i) => {
+      body += rowHtml(o);
+      const c2 = o.k.split(" ||| ")[0];
+      const nxt = view[i + 1] ? view[i + 1].k.split(" ||| ")[0] : null;
+      if (showSub && c2 !== nxt) body += subRow(c2);
+    });
     const cols = hasDabo ? 14 : 13;
     const totRow = `<tr class="total"><td></td><td>合计<span class="dim" style="margin-left:6px">${view.length} 条</span></td>
       <td class="num">${fmtMoney(vShip)}</td><td class="num">100.00%</td>
@@ -3063,13 +3429,40 @@ function renderProduct() {
       <td class="num">${fmtInt(tfSum(view, o => o.nAct))}</td></tr>`;
     $("#tbl-pd-line").innerHTML = head + `<tbody>${view.length ? body + totRow
       : `<tr><td colspan="${cols}" class="tempty">没有符合条件的产品线</td></tr>`}</tbody>`;
+    const hidTxt = hidLine ? `　·　另有 ${hidLine} 条区间内零数据的产品线已隐藏` : "";
     tfNote("#pd-line-hint", tfOn(tPdLine)
       ? `筛选后 <b>${view.length}</b> / ${lineArr.length} 条产品线，占比与合计按筛选后重算`
-      : "按大类分组；含投放金额与达播占比");
+      : (st.catSum !== false
+        ? "按大类分组，每类末行给出大类小计；含投放金额与达播占比"
+        : "按大类分组；大类小计已隐藏") + hidTxt);
   };
   const tPdLine = tfBar({ host: "#tb-pd-line", page: KEY, ns: "line", tableSel: "#tbl-pd-line",
     dims: DIM_PDL, defSort: "ship", ph: "搜索产品线", paint: paintPdLine });
   paintPdLine();
+  /* 大类小计的显隐开关（默认显示）：18 条产品线 + 6 行小计 = 24 行，不想看小计时一键收起 */
+  const paintLineBar = () => {
+    const host = $("#tb-pd-line");
+    if (!host) return;
+    const hd = host.closest(".sec-hd");
+    if (!hd) return;
+    let bar = document.getElementById("pd-line-bar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "pd-line-bar"; bar.className = "cmp-bar";
+      hd.parentNode.insertBefore(bar, hd.nextSibling);
+    }
+    const on = st.catSum !== false;
+    bar.innerHTML = `<span class="cmp-l">大类汇总</span>`
+      + `<button type="button" class="cmp-b${on ? " on" : ""}" data-s="cat">${on ? "大类小计：显示中" : "大类小计：已隐藏"}</button>`
+      + `<span class="cmp-h">${on ? "每个大类末行汇总发货 / GMV / 投放 / 退款" : "点上方按钮恢复小计行"}</span>`;
+    bar.querySelector("button[data-s]").onclick = () => {
+      st.catSum = (st.catSum === false);   // false → true；undefined/true → false
+      saveState(KEY);
+      paintPdLine(); paintLineBar();
+      applyFold($("#tbl-pd-line"));
+    };
+  };
+  paintLineBar();
   /* 搜索产品线加下拉提示：用原生 datalist，不引第三方组件，手机端也能弹 */
   {
     const kwEl = document.querySelector("#tb-pd-line input.tinp");
@@ -3094,11 +3487,6 @@ function renderProduct() {
     ? `<br><span style="color:#b8442f"><b>本区间缺明细源</b>：${covWarn.join("、")}，对应的退款率 / 退款金额 / 投放金额列一律显示「—」，
        不按 0 处理（0% 退款率会被误读成真实业绩）。该段 GMV、支付买家、支付件数仍来自月报，可用。</span>` : "";
 
-  $("#note-product").innerHTML = `<b>口径</b>：按「商品ID × 日期」打平，维度取自「商品匹配关系」表（${skuMap().size} 个商品全覆盖）。<b>发货金额 = GMV − 仅退款</b>，与业绩达成页同口径；<b>GSV = GMV − 仅退款 − 退货退款</b>；<b>发货退款率 = 退货退款 ÷ 发货金额</b>（分母是发货额，不是 GMV）；<b>发货CR = 发货金额 ÷ 客单价 ÷ UV</b>。客单价 = GMV ÷ 支付买家数。
-    <br><b>链接明细按「透视列」分组</b>：同一产品线的 25 秋冬 / 26 秋冬在「细分」里是两行，按透视列合并后才算「一条链接」；<b>产品线汇总按「大类 × 产品线」</b>分组，P1 与「其他」在匹配表里同时含行李箱和包袋商品，因此各出两行。
-    <br><b>默认排除达播与赠品</b>（链接分类只勾「主链接 / 分链接」），所以本页 GMV 低于店铺：本区间页内 ${fmtMoney(T.gmv)}、全店 ${fmtMoney(stGmv)}，差 ${fmtMoney(stGmv - T.gmv)} 就是被筛掉的链接分类。勾上即与业绩页对齐。${hasDabo ? "　<b>当前已含达播。</b>" : ""}${covNote}
-    <br><b>投放金额</b>按「主体ID = 商品ID」归集，可精确到单品；占比分母是发货金额。${adOK ? `全期可归集 ${fmtRate(adTotals().sku / adTotals().ch)}（${fmtMoney(adTotals().sku)} / 渠道级 ${fmtMoney(adTotals().ch)}），差额是超级短视频 / 超级直播——源里没有主体ID，只进渠道总数，落不到单品。` : ""}
-    <br><b>UV 与 CR 为商品加总口径</b>：同一访客看多个商品会重复计入，且是日累加人次，只做链接之间横向比，不与业绩页的 UV / CR 对比。2024 段月报无商品粒度访客数，UV 显示「—」。商品源止于 ${DATES[LAST_DI]}。`;
 }
 
 /* =========================================================
@@ -3333,10 +3721,6 @@ function renderAd() {
           ? `差距只剩商品级：单品归集 ${fmtMoney(totSku)}，比渠道级少 ${fmtMoney(totCh - totSku)}（${fmtRate((totCh - totSku) / totCh)}），来自超级短视频 / 超级直播两个场景（源无主体ID，只进渠道总数，不下沉到单品）。`
           : `本区间单品归集与渠道级持平（${fmtMoney(totSku)}），没有无主体ID的场景花费。`)
       : `渠道级花费 ${fmtMoney(totCh)}，基础源「推广花费」${fmtMoney(totBase)}，差 ${fmtMoney(dSpend)}（区间内个别日期投放源无记录）。单品归集 ${fmtMoney(totSku)}。`);
-  $("#note-ad").innerHTML = `<b>口径</b>：来自「投放金额数据源」，按<b>渠道</b>与<b>主体ID（= 商品ID）</b>两套维度聚合；直通车 = 关键词推广、引力魔方 = 精准人群推广、万相台 = 货品运营（「全站推广」花费恒为 0，已剔除）。
-    <br><b>ROAS 有两个，别混用</b>：「平台归因 ROAS」= 投放源总成交 ÷ 花费，只算平台归因成交${(agmv > 0 && shop.GMV) ? `（本期约占店铺 GMV ${fmtRate(pctOf(agmv, shop.GMV))}）` : ""}，考核用这个；「全店 ROAS」= 全店 GMV ÷ 花费，含自然流量，必然更高。花费基数小的单品会出现几十倍，越往下越要看花费绝对值。
-    <br><b>花费对齐</b>：${spendNote}
-    ${st.to >= "2026-11-20" ? `<br><b>数据截止</b>：渠道级到 ${DATES[DATES.length - 1]}，商品级止于 2026-11-29；跨到 11-30 的区间单品表会少这一天。` : ""}`;
 }
 
 /* =========================================================
@@ -3362,6 +3746,70 @@ function buildNav() {
   });
 }
 
+/* KPI 横滑条：给每个 .kpis 外面套一层 .kpi-strip，加左右箭头 + 鼠标拖拽。
+   - 卡片总数少（装得下）时 flex 自动撑满，不留空位，也不出现箭头
+   - 装不下时容器内横滑，两侧箭头只在对应方向还有内容时点亮
+   - 只接管鼠标拖拽；触控板横向滑动、触摸屏都是原生行为，不去抢 */
+function syncStrip(strip) {
+  const box = strip.querySelector(".kpis");
+  if (!box) return;
+  const room = box.scrollWidth - box.clientWidth;
+  const can = room > 2;
+  box.classList.toggle("scrollable", can);
+  strip.classList.toggle("more", can && box.scrollLeft + box.clientWidth < box.scrollWidth - 2);
+  strip.querySelectorAll(".kpi-nav").forEach(b => {
+    const d = +b.dataset.d;
+    const edge = d < 0 ? box.scrollLeft <= 2 : box.scrollLeft + box.clientWidth >= box.scrollWidth - 2;
+    b.classList.toggle("on", can && !edge);
+  });
+}
+
+function buildKpiStrips() {
+  $$(".kpis").forEach(box => {
+    let strip = box.parentNode;
+    if (!strip || !strip.classList.contains("kpi-strip")) {
+      strip = document.createElement("div");
+      strip.className = "kpi-strip";
+      box.parentNode.insertBefore(strip, box);
+      strip.appendChild(box);
+
+      ["-1", "1"].forEach(d => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "kpi-nav";
+        b.dataset.d = d;
+        b.textContent = d === "-1" ? "\u2039" : "\u203a";
+        b.title = d === "-1" ? "向左滑动" : "向右滑动";
+        b.onclick = () => box.scrollBy({ left: +d * Math.max(220, box.clientWidth * .78), behavior: "smooth" });
+        strip.appendChild(b);
+      });
+
+      /* 拖拽横滑：超过 3px 才算拖动，避免点一下卡片（看 tip）就被判成拖 */
+      let down = false, sx = 0, sl = 0, moved = 0;
+      box.addEventListener("pointerdown", e => {
+        if (e.pointerType !== "mouse" || e.button !== 0) return;
+        if (box.scrollWidth <= box.clientWidth + 2) return;
+        down = true; moved = 0; sx = e.clientX; sl = box.scrollLeft;
+        box.classList.add("dragging");
+      });
+      box.addEventListener("pointermove", e => {
+        if (!down) return;
+        const dx = e.clientX - sx;
+        if (Math.abs(dx) > moved) moved = Math.abs(dx);
+        if (moved > 3) {
+          box.scrollLeft = sl - dx;
+          if (e.cancelable) e.preventDefault();
+        }
+      });
+      const end = () => { if (!down) return; down = false; box.classList.remove("dragging"); };
+      box.addEventListener("pointerup", end);
+      box.addEventListener("pointerleave", end);
+      box.addEventListener("scroll", () => syncStrip(strip), { passive: true });
+    }
+    syncStrip(strip);
+  });
+}
+
 function renderPage(page) {
   normalizeRange(page);
   try { RENDER[page](); }
@@ -3369,6 +3817,7 @@ function renderPage(page) {
   /* 整页重绘后再统一套一次折叠：直接写 innerHTML 的表（指标全景、分期明细、
      退款期间）不经 tfBar，只有这里能兜住 */
   try { applyFoldAll(); } catch (e) { console.error(e); }
+  try { buildKpiStrips(); } catch (e) { console.error(e); }
 }
 
 let curPage = "achieve";
@@ -3382,6 +3831,13 @@ function go(page) {
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 $$("#nav button").forEach(b => b.onclick = () => go(b.dataset.page));
+let _stripT = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(_stripT);
+  _stripT = setTimeout(() => {
+    try { $$(".kpi-strip").forEach(syncStrip); } catch (e) {}
+  }, 160);
+});
 buildNav();
 window.addEventListener("hashchange", () => {
   const p = location.hash.slice(1);
