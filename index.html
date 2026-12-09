@@ -72,6 +72,32 @@
   /* ---------- 表内筛选条（就近筛选，不影响上方指标/图） ---------- */
   .sec-hd{display:flex;align-items:center;gap:12px;margin:0 0 14px;flex-wrap:wrap}
   .sec-hd .sec-t{margin:0}
+
+  /* ---------- 模块级折叠：同一屏只允许一个下钻入口展开 ----------
+     渠道页有两块下钻表（流量来源树 / 自定义类目流量）。两块各开各的时候，
+     上下一共铺十几行展开明细，看不出哪块是刚点的。所以下钻时把另一块整块折起来。 */
+  .sec-tg{
+    appearance:none;border:1px solid var(--line);background:#fff;border-radius:6px;
+    width:20px;height:20px;line-height:1;cursor:pointer;flex:0 0 auto;
+    display:inline-flex;align-items:center;justify-content:center;margin-right:-4px;
+    color:var(--gold-2);font-size:11.5px;font-family:inherit;transition:.15s;
+  }
+  .sec-tg:hover{border-color:var(--gold);color:var(--gold-2);background:var(--gold-bg)}
+  .sec-tg::before{content:"▾"}
+  .wrap.folded .sec-tg::before{content:"▸"}
+  .sec-sum{
+    display:none;font-style:normal;font-size:11px;color:var(--faint);
+    padding:1px 7px;border:1px dashed var(--line);border-radius:100px;white-space:nowrap;
+  }
+  .wrap.folded .sec-sum{display:inline-block}
+  .wrap.folded .sec-hd .sec-t{color:var(--faint)}
+  .wrap.folded .sec-hd .sec-t>em{display:none}   /* 折起来时「点行展开」这类提示是误导，收掉 */
+  .wrap.folded>.tblbox, .wrap.folded>.cmp-bar, .wrap.folded .sec-hd .tbar{display:none}
+  .wrap.folded .sec-hd{
+    border:1px dashed var(--line);border-radius:8px;background:#fdfcf8;
+    padding:7px 11px;margin:0 0 18px;cursor:pointer;
+  }
+  .wrap.folded .sec-hd:hover{border-color:var(--gold)}
   .tbar{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .ttag{font-size:11px;color:var(--faint);letter-spacing:.1em;padding-right:9px;margin-right:1px;border-right:1px solid var(--line)}
   .tinp{
@@ -464,6 +490,24 @@
   .msel-pop label:hover{background:var(--gold-bg)}
   .msel-pop input{accent-color:var(--gold);margin:0}
   .cat-tag{display:inline-block;font-size:10px;padding:0 4px;border-radius:3px;border:1px solid var(--line);color:var(--muted);margin-left:5px}
+  .cat-tag.focus-tag{border-color:var(--gold);color:var(--gold-2);background:var(--gold-bg)}
+
+  /* 聚焦后「其余二级已收起」那一行：一条就顶掉几十行，点一下展开 */
+  tbody tr.rest{cursor:pointer}
+  tbody tr.rest>td{
+    padding:9px 12px;background:#fbf8f1;border-top:1px dashed var(--line);
+    border-bottom:1px dashed var(--line);font-size:11.5px;color:var(--muted);
+  }
+  tbody tr.rest:hover>td{background:#f6f1e4}
+  tbody tr.rest .rest-i{color:var(--gold-2);margin-right:6px;font-size:10px}
+  tbody tr.rest .rest-l b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums;margin:0 2px}
+  tbody tr.rest .rest-n{color:var(--faint);margin-left:9px}
+  tbody tr.rest .rest-b{
+    appearance:none;margin-left:12px;border:1px solid var(--gold);background:#fff;
+    border-radius:100px;padding:2px 10px;cursor:pointer;font-family:inherit;
+    font-size:11px;color:var(--gold-2);white-space:nowrap;
+  }
+  tbody tr.rest .rest-b:hover{background:var(--gold-bg)}
 
   /* ---------- 渠道大类：左图右数（图看形状，数看量级） ---------- */
   .catwrap{display:flex;gap:16px;align-items:flex-start}
@@ -627,17 +671,19 @@
     </div>
   </div>
 
-  <div class="wrap">
+  <div class="wrap secw" id="sec-ch2">
     <div class="sec-hd">
-      <p class="sec-t">流量来源下钻<em id="ch2-hint">点一级行展开二级，点二级行展开三级</em></p>
+      <button type="button" class="sec-tg" id="tg-ch2" title="折叠 / 展开这块（与自定义类目流量互斥）"></button>
+      <p class="sec-t">流量来源下钻<em id="ch2-hint">点一级行展开二级，点二级行展开三级</em><span class="sec-sum">已收起</span></p>
       <div class="tbar" id="tb-ch2"></div>
     </div>
     <div class="tblbox"><table id="tbl-ch2"></table></div>
   </div>
 
-  <div class="wrap">
+  <div class="wrap secw" id="sec-fc">
     <div class="sec-hd">
-      <p class="sec-t">自定义类目流量<em id="fc-hint">按「流量来源匹配表」重新归类，点类目展开二级</em></p>
+      <button type="button" class="sec-tg" id="tg-fc" title="折叠 / 展开这块（与流量来源下钻互斥）"></button>
+      <p class="sec-t">自定义类目流量<em id="fc-hint">按「流量来源匹配表」重新归类，点类目展开二级</em><span class="sec-sum">已收起</span></p>
       <div class="tbar" id="tb-fc"></div>
     </div>
     <div class="tblbox"><table id="tbl-fc"></table></div>
@@ -2149,12 +2195,50 @@ const TREND_M = [
   { k: "buy", t: "支付买家数", get: o => o[CM.BUY], fmt: fmtInt, ax: v => fmtInt(v) }
 ];
 
+/* 渠道页两块下钻表的折叠状态。放在函数外是为了在期间筛选重绘时不被重置；
+   不写进 localStorage——老大的选择是「冲突时自动收起」，不是「记住我的折叠偏好」。 */
+const CH_FOLD = { ch2: false, fc: false };
+
 function renderChannel() {
   const st = S.channel;
   const C = D.channel;
   if (!st.dims) st.dims = {};
   if (!Array.isArray(st.dims.cats)) st.dims.cats = [];
   buildFilters("channel", { grain: true, dims: [{ key: "cats", label: "渠道大类", options: C.cats || [] }] });
+
+  /* ---------- 两块下钻表的互斥折叠 ----------
+     场景（老大 12-09 截图）：「流量来源」下钻到手淘推荐的三级明细时，
+     「自定义类目流量」里的淘内待分类还展着一排二级——两块各开各的，
+     一屏两处明细，看不出刚点的是哪块。规则：
+       1) 哪块下钻，另一块整块折起来（表体、表内筛选条、下钻条一起收）；
+       2) 点标题左侧箭头可手动折/展开，展开一块就把另一块折起；
+       3) 两块不许同时收成标题条——收掉一块时另一块自动展开，屏幕不留空；
+       4) 折起来的那块保留原来的展开层级，点回来还在原处，不用重点两层。 */
+  const ch2HasDrill = () => (st.open1 || []).length + (st.open3 || []).length > 0;
+  const fcHasDrill = () => (st.fcOpen || []).length > 0;
+  const paintFold = () => {
+    [["ch2", "#sec-ch2"], ["fc", "#sec-fc"]].forEach(([k, sel]) => {
+      const el = $(sel);
+      if (!el) return;
+      const on = !!CH_FOLD[k];
+      el.classList.toggle("folded", on);
+      const tg = el.querySelector(".sec-tg");
+      if (tg) tg.title = (on ? "展开" : "折叠") + "这一块（两块互斥，展开时另一块自动收起）";
+      const sum = el.querySelector(".sec-sum");
+      if (sum) sum.textContent = "已收起 · 点箭头展开";
+    });
+  };
+  const foldOther = k => {
+    CH_FOLD[k === "ch2" ? "fc" : "ch2"] = true;
+    paintFold();
+  };
+  const toggleFold = k => {
+    const other = k === "ch2" ? "fc" : "ch2";
+    CH_FOLD[k] = !CH_FOLD[k];
+    if (!CH_FOLD[k]) CH_FOLD[other] = true;          /* 展开它 → 另一块收起 */
+    else if (CH_FOLD[other]) CH_FOLD[other] = false; /* 两块不能都只剩标题 */
+    paintFold();
+  };
   const from = st.from, to = st.to;
   const yFrom = shiftYear(from), yTo = shiftYear(to);
   const hasYoy = DATES.length && yFrom >= DATES[0];
@@ -2512,18 +2596,32 @@ function renderChannel() {
       const o1 = g.o, y1 = y1Of(g.p, g.rows);
       const isOpen1 = open1.has(g.p);
       const y1u = y1 ? y1[CM.UV] : null, y1g = y1 ? y1[CM.GMV] : null;
+      /* 当前聚焦的二级（只有一条）：一级行上给个「只看 1 个」的牌子，
+         否则「44 个二级」和下面只剩一行对不上，会被当成数据丢了 */
+      const fk = isOpen1 ? g.rows.map(([k]) => k)
+        .find(k => open3.has(k) && (l3BySec.get(k) || []).length > 0) : null;
+      const focus = !!fk && !st.ch2All;
+      const lv1Tag = `<span class="cat-tag">${g.rows.length} 个二级</span>`
+        + (focus ? `<span class="cat-tag focus-tag">只看 1 个</span>` : "");
       body += `<tr class="exp lv1 ${isOpen1 ? "open" : ""}" data-k="${g.p}" data-lv="1"`
         + ` title="点开看这一层的 ${g.rows.length} 个二级渠道${isOpen1 ? "（再点收起）" : ""}">`
         + `<td>${g.p}</td>`
-        + `<td><span class="tag-lv">一级</span><span class="cat-tag">${g.rows.length} 个二级</span></td>`
+        + `<td><span class="tag-lv">一级</span>${lv1Tag}</td>`
         + chCells(o1, base, y1u, y1g) + `</tr>`;
       if (!isOpen1) return;
+      /* ---------- 聚焦：选中某个二级看三级时，同一级下其余二级默认收起 ----------
+         老大 12-09 第 2 次截图：点开「手淘推荐」的三级后，平台流量下另外 43 个二级
+         （逛逛、购物车、手淘搜索…）还跟着铺开，跟当前看的渠道无关，占掉整屏。
+         现在只留选中的那条 + 它的三级明细，其余收成一行「其余 N 个已收起」，点一下可展开。 */
+      let restN = 0;
+      const restName = [];
       g.rows.forEach(([k, o]) => {
         const [p, n] = k.split(" ||| ");
         const m = meta.get(k) || {};
         const oy = a2y.get(k);
         const kids = l3BySec.get(k) || [];
         const isOpen3 = open3.has(k) && kids.length > 0;
+        if (focus && k !== fk) { restN++; if (restName.length < 3) restName.push(n); return; }
         body += `<tr class="exp lv2 ${kids.length ? "" : "leaf"} ${isOpen3 ? "open" : ""}" data-k="${k}" data-lv="2"`
           + (kids.length ? ` title="点开看 ${kids.length} 个三级来源${isOpen3 ? "（再点收起）" : ""}"` : ` title="这一层没有三级细分"`) + `>`
           + `<td>${n}</td>`
@@ -2531,6 +2629,14 @@ function renderChannel() {
           + chCells(o, base, oy ? oy[CM.UV] : null, oy ? oy[CM.GMV] : null) + `</tr>`;
         if (isOpen3) body += sub3(k, o);
       });
+      if (focus && restN) {
+        body += `<tr class="rest" data-p="${g.p}"><td colspan="14">`
+          + `<span class="rest-i">▸</span>`
+          + `<span class="rest-l">同一级下其余 <b>${restN}</b> 个二级渠道已收起（与当前查看的渠道无关）</span>`
+          + `<span class="rest-n">${restName.join(" / ")}${restN > 3 ? " 等" : ""}</span>`
+          + `<button type="button" class="rest-b">展开全部 ${g.rows.length} 个</button>`
+          + `</td></tr>`;
+      }
     });
 
     const totRow = `<tr class="total"><td>合计<span class="dim" style="margin-left:6px">为店铺 GMV 的 ${fmtRate(shopGMV ? base[CM.GMV] / shopGMV : null)}（一单多渠道重复归因）</span></td><td></td>
@@ -2558,35 +2664,28 @@ function renderChannel() {
         st.open1 = st.open1.includes(k) ? [] : [k];
         /* 换一级时把它下面的三级展开一并收掉，避免下次展开还带着旧面板 */
         st.open3 = (st.open3 || []).filter(x => String(x).indexOf(k + " ||| ") === 0);
+        st.ch2All = false;
         saveState("channel");
         paintCh2(); syncCh2Bar();
+        /* 开始下钻 → 另一块（自定义类目流量）整块收起，一屏只留一处明细 */
+        if (ch2HasDrill()) foldOther("ch2");
         return;
       }
       const kids = l3BySec.get(k) || [];
       if (!kids.length) return;
-      const next = tr.nextElementSibling;
-      const isOpen = next && next.classList.contains("sub3");
-      if (!Array.isArray(st.open3)) st.open3 = [];
-      if (isOpen) {
-        next.remove();
-        tr.classList.remove("open");
-        st.open3 = st.open3.filter(x => x !== k);
-      } else {
-        const sec = a2.get(k);
-        tr.insertAdjacentHTML("afterend", sub3(k, sec));
-        tr.classList.add("open");
-        /* 同理：三级面板也只留一个，点开新的先收起旧的（否则二级行下面挂一排大面板） */
-        st.open3 = [k];
-        $$("#tbl-ch2 tr.lv2.open").forEach(x => {
-          if (x !== tr) {
-            const nx = x.nextElementSibling;
-            if (nx && nx.classList.contains("sub3")) nx.remove();
-            x.classList.remove("open");
-          }
-        });
-      }
+      /* 聚焦后要整表重绘（其余的二级行要收起来），不再原地插面板 */
+      const isOpen = (st.open3 || []).includes(k);
+      st.open3 = isOpen ? [] : [k];
+      st.ch2All = false;      /* 每次换渠道都重新聚焦：其余二级回到收起状态 */
       saveState("channel");
-      syncCh2Bar();
+      paintCh2(); syncCh2Bar();
+      if (!isOpen) foldOther("ch2");
+    });
+    /* 「其余 N 个已收起」那一行：整行可点，展开回全部二级（三级面板仍留着） */
+    $$("#tbl-ch2 tr.rest").forEach(tr => tr.onclick = () => {
+      st.ch2All = true;
+      saveState("channel");
+      paintCh2(); syncCh2Bar();
     });
   };
   const tCh2 = tfBar({ host: "#tb-ch2", page: "channel", ns: "ch2", tableSel: "#tbl-ch2",
@@ -2707,11 +2806,29 @@ function renderChannel() {
       st.fcOpen = st.fcOpen.includes(c1) ? [] : [c1];
       saveState("channel");
       paintFc();
+      /* 同理：从这边下钻时把上面的流量来源树整块收起 */
+      if (fcHasDrill()) foldOther("fc");
     });
   };
   const tFc = tfBar({ host: "#tb-fc", page: "channel", ns: "fc", tableSel: "#tbl-fc",
     dims: DIM_FC, defSort: "uv", ph: "搜索类目 / 二级类目", paint: paintFc });
   paintFc();
+
+  /* 折叠箭头 + 收尾校正：带着上次的展开状态进来时，两块若都在下钻，先收掉下面那块 */
+  const tgCh2 = $("#tg-ch2"), tgFc = $("#tg-fc");
+  if (tgCh2) tgCh2.onclick = () => toggleFold("ch2");
+  if (tgFc) tgFc.onclick = () => toggleFold("fc");
+  /* 折成一条时，整条都能点开（只点 20px 的小箭头太窄） */
+  [["ch2", "#sec-ch2"], ["fc", "#sec-fc"]].forEach(([k, sel]) => {
+    const hd = $(sel) && $(sel).querySelector(".sec-hd");
+    if (hd) hd.onclick = e => {
+      if (!CH_FOLD[k]) return;                 /* 展开状态下点标题不折叠，避免误触 */
+      if (e.target.closest("button.sec-tg") || e.target.closest(".tbar")) return;
+      toggleFold(k);
+    };
+  });
+  if (ch2HasDrill() && fcHasDrill()) CH_FOLD.fc = true;
+  paintFold();
 
   /* ---------- 口径说明 ---------- */
 }
