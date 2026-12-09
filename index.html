@@ -138,6 +138,92 @@
     background:linear-gradient(90deg,rgba(255,255,255,0),#fff 92%);
   }
   .kpi-strip.more::after{opacity:1}
+  /* ---------- 指标中心：六类归档 + 自定义筛选 ----------
+     形态参考抖音店铺「指标设置」：指标先归到分类，卡片按分类顺序排、组间给分类标签条，
+     顶部一条分类 Tab 可只看某一类，右侧「自定义指标」按分类勾选。
+     卡片区仍然是一条横滑带（不按分类拆成多行），否则 15 张卡会摊成五六行，页面立刻过长。 */
+  .kpihd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 9px}
+  .kpihd .kh-l{font-size:11.5px;color:var(--muted);letter-spacing:.08em;margin-right:2px}
+  .kpihd .kh-tabs{display:flex;align-items:center;gap:1px;flex-wrap:wrap}
+  .kpihd .kh-t{
+    appearance:none;background:none;border:0;border-radius:100px;padding:3px 9px;cursor:pointer;
+    font-family:inherit;font-size:11.5px;color:var(--muted);white-space:nowrap;
+    display:inline-flex;align-items:baseline;gap:4px;transition:.15s;
+  }
+  .kpihd .kh-t b{font-weight:400;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .kpihd .kh-t:hover{color:var(--ink);background:#f7f4ec}
+  .kpihd .kh-t.on{background:var(--gold-bg);color:var(--gold-2)}
+  .kpihd .kh-t.on b{color:var(--gold-2)}
+  .kpihd .kh-t:disabled{opacity:.38;cursor:default;background:none;color:var(--faint)}
+  .kpihd .kh-t.none{color:var(--faint)}
+  .kpihd .kh-t.none b{color:var(--faint)}
+  /* 选中态优先级最高：某类一张都没勾时，点进去也得看得出"当前在看这一类" */
+  .kpihd .kh-t.on,.kpihd .kh-t.on.none{background:var(--gold-bg);color:var(--gold-2)}
+  .kpihd .kh-t.on b,.kpihd .kh-t.on.none b{color:var(--gold-2)}
+  /* 「选择指标」按钮：金色实心，和抖音店铺那个一致 */
+  .kpihd .kh-b{
+    appearance:none;margin-left:auto;border:0;border-radius:7px;cursor:pointer;font-family:inherit;
+    font-size:12.5px;background:var(--gold);color:#fff;padding:6px 14px;
+    display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:.15s;
+  }
+  .kpihd .kh-b:hover{background:var(--gold-2)}
+  .kpihd .kh-b.on{background:var(--gold-2)}
+  .kpihd .kh-b b{font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
+  .kpihd .kh-b s{text-decoration:none;opacity:.78}
+  /* 选择指标面板：两列，每列若干个分类，分类下面一行行复选框（照抖音店铺那个形态） */
+  .kppanel{
+    margin:0 0 10px;padding:16px 20px 5px;background:#fff;
+    border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px rgba(120,105,70,.06);
+  }
+  .kppanel[hidden]{display:none}
+  .kpp-allrow{display:flex;align-items:center;gap:8px;margin-bottom:16px}
+  /* 列数自适应：1440 下三列、1280 下两列，避免某个分类块独吞一整列造成大片留白 */
+  .kpp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(266px,1fr));gap:0 40px;align-items:start}
+  .kpp-g{min-width:0;margin-bottom:17px}
+  .kpp-h{font-size:12px;color:var(--muted);letter-spacing:.04em;margin-bottom:6px}
+  .kpp-h em{font-style:normal;font-size:10.5px;color:var(--faint);margin-left:6px}
+  /* 复选框行：原生 input 换成金色方块 + 白勾，和参考图一致 */
+  .kpp-ck{
+    display:flex;align-items:center;gap:9px;padding:4px 0;cursor:pointer;
+    font-size:13px;color:var(--ink-2);line-height:1.5;user-select:none;
+  }
+  .kpp-ck:hover{color:var(--ink)}
+  .kpp-ck input{
+    appearance:none;-webkit-appearance:none;width:15px;height:15px;flex:0 0 15px;
+    border:1px solid #c8c2b4;border-radius:3px;background:#fff;margin:0;cursor:pointer;position:relative;
+  }
+  .kpp-ck input:checked{background:var(--gold);border-color:var(--gold)}
+  .kpp-ck input:checked::after{
+    content:"";position:absolute;left:4.4px;top:1.2px;width:4.6px;height:8.6px;
+    border:solid #fff;border-width:0 1.8px 1.8px 0;transform:rotate(42deg);
+  }
+  .kpp-ck input:disabled{opacity:.4;cursor:not-allowed}
+  .kpp-ck.all{font-size:13px;font-weight:500;color:var(--gold-2);padding:0}
+  .kpp-ck.all:hover{color:var(--gold-2)}
+  .kpp-foot{
+    display:flex;align-items:center;gap:14px;margin-top:2px;padding:9px 0 8px;
+    border-top:1px solid var(--line-2);font-size:11px;color:var(--faint);
+  }
+  .kpp-foot .kpp-n b{color:var(--gold-2);font-weight:500;font-variant-numeric:tabular-nums}
+  .kpp-foot .kpp-r{
+    appearance:none;background:none;border:0;padding:0;cursor:pointer;font-family:inherit;
+    font-size:11px;color:var(--gold-2);text-decoration:underline;text-underline-offset:3px;
+  }
+  .kpp-foot .kpp-r:hover{color:var(--ink)}
+  /* 组间分类书签：默认不画（分类已经在顶部 Tab 和「选择指标」面板里说清了），
+     留样式以便需要时打开 */
+  .kpis .kcat{display:none}
+  /* 单类视图下该类一张都没勾选时的空态 */
+  .kpis .kempty{
+    flex:1 0 100%;background:#fff;display:flex;align-items:center;justify-content:center;
+    gap:10px;padding:22px 16px;font-size:12px;color:var(--muted);
+  }
+  .kpis .kempty b{color:var(--ink-2);font-weight:500}
+  .kpis .kempty button{
+    appearance:none;border:1px solid var(--gold);background:var(--gold-bg);color:var(--gold-2);
+    border-radius:100px;padding:3px 12px;cursor:pointer;font-family:inherit;font-size:11.5px;
+  }
+  .kpis .kempty button:hover{background:var(--gold);color:#fff}
   .kpi-nav{
     position:absolute;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;
     border:1px solid var(--line);background:#fff;color:var(--ink-2);cursor:pointer;z-index:3;
@@ -1415,11 +1501,7 @@ function renderAchieve() {
       : (m.pct ? (r ? r[m.k] : null) : a[m.k]);
   }
 
-  /* KPI 卡 */
-  /* 9 张卡放一行会排成 8+1，第 9 张右侧留一大片深色空轨道。
-     拆成两排：上排原有 6 个核心指标，下排本次新增的 3 个，两排都刚好填满。 */
-  const CARDS_MAIN = ["GMV", "发货金额", "GSV", "UV", "CR", "客单价"];
-  const CARDS_NEW = ["发货CR", "会员渗透率", "加购率"];
+  /* KPI 卡：勾选与分类归档统一交给 kpiSection（见文件末「指标中心」），这里只负责算值 */
   const uvD = uvDedupOf(st.from, st.to);
   /* 区间完全落在 2024-06~12（只有月报）时，退款/会员/目标类指标在源里就没有，
      不能拿 0 冒充，也不能让 2025+ 的日累加口径去和月报口径做同比。 */
@@ -1544,8 +1626,35 @@ function renderAchieve() {
       </div>
     </div>`;
   };
-  /* 主指标与后加的三个指标排在同一条横条里，不再分成上下两块 */
-  $("#kpi-achieve").innerHTML = CARDS_MAIN.concat(CARDS_NEW).map(renderKpi).join("");
+  /* 指标中心：15 项指标全部归到六类，卡片按分类顺序排、可自定义筛选
+     （形态对齐抖音店铺：指标先归类，再按需勾选呈现）。
+     默认仍只摊原来那 9 张卡——15 张全开会把横滑带拉到 2800px，
+     其余 6 项（支付买家数 / 加购人数 / 仅退款 / 退货退款 / 费用率 / ROI）
+     在「自定义指标」面板里一键勾出来，也能按分类整组开关。 */
+  const ACH_KPI_CAT = {
+    GMV: "trade", "发货金额": "trade", GSV: "trade", "支付买家数": "trade",
+    UV: "flow",
+    CR: "conv", "客单价": "conv", "发货CR": "conv", "加购率": "conv", "加购人数": "conv",
+    "会员渗透率": "mem",
+    "仅退款金额": "refund", "退货退款金额": "refund",
+    "费用率": "ad", ROI: "ad"
+  };
+  const ACH_KPI_SHORT = {
+    GMV: "GMV", "发货金额": "发货金额", GSV: "GSV", "支付买家数": "支付买家",
+    UV: "UV", CR: "CR", "客单价": "客单价", "发货CR": "发货CR",
+    "加购率": "加购率", "加购人数": "加购人数", "会员渗透率": "会员渗透",
+    "仅退款金额": "仅退款", "退货退款金额": "退货退款", "费用率": "费用率", ROI: "ROI"
+  };
+  /* 组内顺序单独给一份：ACH_METRICS 是表格列序，直接拿来排卡片会让「发货CR」跑到「CR」前面 */
+  const ACH_KPI_ORDER = ["GMV", "发货金额", "GSV", "支付买家数", "UV", "CR", "客单价", "发货CR",
+    "加购率", "加购人数", "会员渗透率", "仅退款金额", "退货退款金额", "费用率", "ROI"];
+  const ACH_KPI_DEF = ["GMV", "发货金额", "GSV", "UV", "CR", "客单价", "发货CR", "会员渗透率", "加购率"];
+  kpiSection("achieve", "kpi-achieve",
+    ACH_KPI_ORDER.map(k => ({
+      k: k, cat: ACH_KPI_CAT[k] || "trade", label: k, short: ACH_KPI_SHORT[k],
+      html: renderKpi(k)
+    })),
+    { def: ACH_KPI_DEF });
 
   /* 指标表（表内筛选：达成状态 / 关键词 / 表头排序） */
   const yFrom = shiftYear(st.from), yTo = shiftYear(st.to);
@@ -2071,34 +2180,37 @@ function renderChannel() {
   const { cur } = periodCompare("channel");
   const shopUV = cur.UV, shopGMV = cur.GMV;
 
-  /* ---------- KPI ---------- */
-  const kpi = (l, v, sub, yoy) => ({ l, v, sub, yoy });
+  /* ---------- KPI：按六类归档（交易 / 流量 / 转化），可自定义勾选 ---------- */
+  const kpi = (k, cat, l, v, sub, yoy) => ({ k, cat, l, v, sub, yoy });
   const list = [
-    kpi("渠道 UV 合计", fmtInt(t1[CM.UV]),
-      `店铺 UV ${fmtInt(shopUV)}　差 ${fmtRate(shopUV ? t1[CM.UV] / shopUV - 1 : null)}`,
-      yoyCell(t1[CM.UV], hasYoy ? chSum(a1y)[CM.UV] : null)),
-    kpi("渠道 GMV 合计", fmtMoney(t1[CM.GMV]),
+    kpi("chGMV", "trade", "渠道 GMV 合计", fmtMoney(t1[CM.GMV]),
       `店铺 GMV ${fmtMoney(shopGMV)}　差 ${fmtRate(shopGMV ? t1[CM.GMV] / shopGMV - 1 : null)}`,
       yoyCell(t1[CM.GMV], hasYoy ? chSum(a1y)[CM.GMV] : null)),
-    kpi("支付买家数", fmtInt(t1[CM.BUY]),
+    kpi("chBUY", "trade", "支付买家数", fmtInt(t1[CM.BUY]),
       `下单买家 ${fmtInt(t1[CM.ORD])}　下单→支付 ${fmtRate(t1[CM.ORD] ? t1[CM.BUY] / t1[CM.ORD] : null)}`,
       yoyCell(t1[CM.BUY], hasYoy ? chSum(a1y)[CM.BUY] : null)),
-    kpi("渠道 CR", fmtRate(cCR(t1)),
+    kpi("chUV", "flow", "渠道 UV 合计", fmtInt(t1[CM.UV]),
+      `店铺 UV ${fmtInt(shopUV)}　差 ${fmtRate(shopUV ? t1[CM.UV] / shopUV - 1 : null)}`,
+      yoyCell(t1[CM.UV], hasYoy ? chSum(a1y)[CM.UV] : null)),
+    kpi("chVID", "flow", "短视频引导 UV 占比", fmtRate(cVid(t1)),
+      `引导访客 ${fmtInt(t1[CM.VID])}　新客率 ${fmtRate(cNew(t1))}`,
+      yoyCell(cVid(t1), hasYoy ? cVid(chSum(a1y)) : null)),
+    kpi("chCR", "conv", "渠道 CR", fmtRate(cCR(t1)),
       `UV 价值 ¥${(cUvV(t1) || 0).toFixed(2)}`,
       yoyCell(cCR(t1), hasYoy ? cCR(chSum(a1y)) : null)),
-    kpi("加购率", fmtRate(cAdd(t1)),
+    kpi("chADD", "conv", "加购率", fmtRate(cAdd(t1)),
       `商品收藏 ${fmtInt(t1[CM.FAV])}　关注店铺 ${fmtInt(t1[CM.ATT])}`,
-      yoyCell(cAdd(t1), hasYoy ? cAdd(chSum(a1y)) : null)),
-    kpi("短视频引导 UV 占比", fmtRate(cVid(t1)),
-      `引导访客 ${fmtInt(t1[CM.VID])}　新客率 ${fmtRate(cNew(t1))}`,
-      yoyCell(cVid(t1), hasYoy ? cVid(chSum(a1y)) : null))
-  ];
-  $("#kpi-channel").innerHTML = list.map(c => `<div class="kpi">
+      yoyCell(cAdd(t1), hasYoy ? cAdd(chSum(a1y)) : null))
+  ].map(c => ({
+    k: c.k, cat: c.cat, label: c.l, short: c.l.replace(" 合计", "").replace("占比", ""),
+    html: `<div class="kpi">
       <div class="k-l">${c.l}</div>
       <div class="k-v num">${c.v}</div>
       <div class="k-s num"><span>${c.sub}</span></div>
       <div class="k-rate num" style="background:transparent;padding:0;top:17px;right:18px">${c.yoy}</div>
-    </div>`).join("");
+    </div>`
+  }));
+  kpiSection("channel", "kpi-channel", list);
 
   /* ---------- 一级渠道走势 ---------- */
   const pNames = C.l1_names || [];
@@ -3071,26 +3183,33 @@ function renderProduct() {
   const adv = rows.filter(r => r.ship > 0).sort((a, b) => b.ship - a.ship);
   const top10 = adv.slice(0, 10).reduce((a, r) => a + r.ship, 0);
 
-  /* KPI */
-  $("#kpi-product").innerHTML = [
-    kpiCard("发货金额", fmtMoney(ship),
-      `GMV ${fmtMoney(T.gmv)}${refOK ? `　退款率 ${fmtRate(pctOf(T.only + T.ret, T.gmv))}` : ""}`),
-    kpiCard("投放金额", adOK ? fmtMoney(T.spend) : "—",
-      adOK ? `占发货金额 ${fmtRate(pctOf(T.spend, ship))}　占 GMV ${fmtRate(pctOf(T.spend, T.gmv))}`
-           : `投放源始于 ${covFrom("ad")}，本区间无投放数据`),
-    kpiCard("支付件数", fmtInt(T.qty), `件单价 ${T.qty ? "¥" + Math.round(T.gmv / T.qty).toLocaleString("zh-CN") : "—"}`),
-    kpiCard("客单价", T.buyers ? "¥" + Math.round(T.gmv / T.buyers).toLocaleString("zh-CN") : "—", `支付买家 ${fmtInt(T.buyers)}`),
+  /* KPI：按六类归档（交易 / 流量 / 转化 / 投放），可自定义勾选 */
+  kpiSection("product", "kpi-product", [
+    { k: "发货金额", cat: "trade", label: "发货金额", short: "发货金额",
+      html: kpiCard("发货金额", fmtMoney(ship),
+        `GMV ${fmtMoney(T.gmv)}${refOK ? `　退款率 ${fmtRate(pctOf(T.only + T.ret, T.gmv))}` : ""}`) },
+    { k: "支付件数", cat: "trade", label: "支付件数", short: "支付件数",
+      html: kpiCard("支付件数", fmtInt(T.qty), `件单价 ${T.qty ? "¥" + Math.round(T.gmv / T.qty).toLocaleString("zh-CN") : "—"}`) },
+    { k: "TOP10", cat: "trade", label: "TOP10 链接集中度", short: "TOP10 集中度",
+      html: kpiCard("TOP10 链接集中度", fmtRate(pctOf(top10, ship)), `前 10 条合计 ${fmtMoney(top10)}　有发货 ${fmtInt(adv.length)} 条`) },
     /* 「详情页访客」原只写「详情页转化率 X%」，看不出这个数是什么维度。
        它其实是「本次筛选到的 SKU 访客数逐条累加」，不是全店去重 UV——
        同一人看了两个商品会被计两次，而达播/赠品商品根本不在这批里，所以它比全店 UV 小是正常的。 */
-    kpiCard("详情页访客", uvTxt(T),
-      uvNul(T) ? "2024 月报无商品粒度访客数"
-        : `${fmtRate(pctOf(T.buyers, T.uv))} 详情页转化　仅本次筛选商品累加，同一人看多个商品会计多次`),
+    { k: "详情页访客", cat: "flow", label: "详情页访客", short: "详情页访客",
+      html: kpiCard("详情页访客", uvTxt(T),
+        uvNul(T) ? "2024 月报无商品粒度访客数"
+          : `${fmtRate(pctOf(T.buyers, T.uv))} 详情页转化　仅本次筛选商品累加，同一人看多个商品会计多次`) },
+    { k: "客单价", cat: "conv", label: "客单价", short: "客单价",
+      html: kpiCard("客单价", T.buyers ? "¥" + Math.round(T.gmv / T.buyers).toLocaleString("zh-CN") : "—", `支付买家 ${fmtInt(T.buyers)}`) },
     /* 发货CR = 发货金额 ÷ 客单价 ÷ UV（批注第 9 条）。UV 同上一张卡，是筛选商品的访客累加 */
-    kpiCard("发货CR", T.buyers && T.uv ? fmtRate((ship * T.buyers) / (T.gmv * T.uv)) : "—",
-      (T.buyers && T.uv) ? `发货金额 ÷ 客单价 ÷ UV　比 CR 更严：已扣掉退款` : "缺客单价或访客数，算不出"),
-    kpiCard("TOP10 链接集中度", fmtRate(pctOf(top10, ship)), `前 10 条合计 ${fmtMoney(top10)}　有发货 ${fmtInt(adv.length)} 条`)
-  ].join("");
+    { k: "发货CR", cat: "conv", label: "发货CR", short: "发货CR",
+      html: kpiCard("发货CR", T.buyers && T.uv ? fmtRate((ship * T.buyers) / (T.gmv * T.uv)) : "—",
+        (T.buyers && T.uv) ? `发货金额 ÷ 客单价 ÷ UV　比 CR 更严：已扣掉退款` : "缺客单价或访客数，算不出") },
+    { k: "投放金额", cat: "ad", label: "投放金额", short: "投放金额",
+      html: kpiCard("投放金额", adOK ? fmtMoney(T.spend) : "—",
+        adOK ? `占发货金额 ${fmtRate(pctOf(T.spend, ship))}　占 GMV ${fmtRate(pctOf(T.spend, T.gmv))}`
+             : `投放源始于 ${covFrom("ad")}，本区间无投放数据`) }
+  ]);
 
   /* 产品线 / 大类分组
      空产品线（整段零成交 / 零投放 / 零退款，只剩几个访客）不进图也不进表：
@@ -3877,6 +3996,157 @@ function buildNav() {
     const b = all.find(x => x.dataset.page === p);
     if (b) nav.appendChild(b);
   });
+}
+
+/* =========================================================
+   指标中心：六类归档 + 自定义筛选（三个 tab 共用）
+   ---------------------------------------------------------
+   形态对齐抖音店铺的「指标设置」：
+     ① 指标先归到 交易/流量/转化/会员/退款/投放 六类（每个指标定义里带 cat）
+     ② 卡片按分类顺序排，组与组之间插一条竖排分类标签（.kcat），"归类"直接看得见
+     ③ 顶部一条分类 Tab，可只看某一类；右侧「自定义指标」按分类勾选
+   卡片区刻意保持**一条横滑带**、不按分类拆成多行——15 张卡拆行会摊成五六行，
+   页面立刻变长一倍，和"少篇幅"的诉求相反。
+   items: [{ k, cat, label, short, html }]
+   opt:   { def:[默认勾选], cats:[本页用到的分类] }
+   ========================================================= */
+const KPI_CAT_ORDER = ["trade", "flow", "conv", "mem", "refund", "ad"];
+const KPI_CAT = {
+  trade:  { t: "交易", d: "成交 / 发货 / GSV" },
+  flow:   { t: "流量", d: "访客 / 引导" },
+  conv:   { t: "转化", d: "CR / 加购 / 客单" },
+  mem:    { t: "会员", d: "会员贡献" },
+  refund: { t: "退款", d: "退款 / 损耗" },
+  ad:     { t: "投放", d: "花费 / ROI" }
+};
+
+function kpiSection(page, hostId, items, opt) {
+  const host = $("#" + hostId);
+  if (!host || !items.length) return;
+  opt = opt || {};
+  const st = S[page] || (S[page] = {});
+  const keys = items.map(i => i.k);
+  const cats = (opt.cats || KPI_CAT_ORDER).filter(c => items.some(i => i.cat === c));
+  const def = (opt.def || keys).filter(k => keys.includes(k));
+
+  /* 勾选态按页存 localStorage；兼容老版本存的纯 key 数组 */
+  if (!Array.isArray(st.kpiOn) || !st.kpiOn.length) st.kpiOn = def.slice();
+  st.kpiOn = keys.filter(k => st.kpiOn.includes(k));
+  if (!st.kpiOn.length) st.kpiOn = def.slice();
+  if (!st.kpiCat || (st.kpiCat !== "all" && !cats.includes(st.kpiCat))) st.kpiCat = "all";
+  if (typeof st.kpiOpen !== "boolean") st.kpiOpen = false;
+
+  /* 标题栏 + 面板的容器，只建一次，永远排在卡片带前面 */
+  let wrap = document.getElementById("kpiwrap-" + hostId);
+  if (!wrap) {
+    wrap = document.createElement("div");
+    wrap.id = "kpiwrap-" + hostId;
+    host.parentNode.insertBefore(wrap, host);
+  }
+
+  const paint = () => {
+    const on = items.filter(i => st.kpiOn.includes(i.k));
+    const view = st.kpiCat || "all";
+    const shown = view === "all" ? on : on.filter(i => i.cat === view);
+
+    let h = "";
+    cats.forEach(c => {
+      const g = shown.filter(i => i.cat === c);
+      if (!g.length) return;
+      if (view === "all") h += `<div class="kcat"><b>${KPI_CAT[c].t}</b><span>${g.length}</span></div>`;
+      h += g.map(i => i.html).join("");
+    });
+    /* 单类视图里一张都没勾：不要留空带，给一句说明 + 一键补进来 */
+    if (!shown.length) {
+      const tot = items.filter(i => i.cat === view).length;
+      h = `<div class="kempty">「<b>${KPI_CAT[view] ? KPI_CAT[view].t : view}</b>」类共 ${tot} 项指标，当前均未加入指标区
+        <button type="button" data-add="${view}">加入该类</button></div>`;
+    }
+    host.innerHTML = h;
+
+    const cnt = c => on.filter(i => i.cat === c).length;
+    wrap.innerHTML = `<div class="kpihd">
+      <span class="kh-l">核心指标</span>
+      <div class="kh-tabs">
+        <button type="button" class="kh-t${view === "all" ? " on" : ""}" data-c="all">全部 <b>${on.length}</b></button>
+        ${cats.map(c => {
+          const n = cnt(c), tot = items.filter(i => i.cat === c).length;
+          /* 该类一张都没勾时显示「+2」而不是「0」——0 会被读成"这类没有指标" */
+          return `<button type="button" class="kh-t${view === c ? " on" : ""}${n ? "" : " none"}" data-c="${c}"
+            title="${KPI_CAT[c].t} 类共 ${tot} 项，已显示 ${n} 项">${KPI_CAT[c].t} <b>${n || "+" + tot}</b></button>`;
+        }).join("")}
+      </div>
+      <button type="button" class="kh-b${st.kpiOpen ? " on" : ""}" data-act="open"
+        title="按分类勾选要看的指标">&#9776; 选择指标 <b>${on.length}</b> <s>/ ${items.length}</s></button>
+    </div>
+    <div class="kppanel"${st.kpiOpen ? "" : " hidden"}>
+      <div class="kpp-allrow">
+        <label class="kpp-ck all"><input type="checkbox" data-act="allck"${st.kpiOn.length === items.length ? " checked" : ""}>全选</label>
+      </div>
+      <div class="kpp-grid">
+        ${cats.map(c => `<div class="kpp-g">
+          <div class="kpp-h">${KPI_CAT[c].t}<em>${KPI_CAT[c].d}</em></div>
+          ${items.filter(i => i.cat === c).map(i => {
+            const sel = st.kpiOn.includes(i.k), only = sel && st.kpiOn.length === 1;
+            return `<label class="kpp-ck"${only ? ` title="至少保留一项"` : ""}><input type="checkbox" data-k="${i.k}"${sel ? " checked" : ""}${only ? " disabled" : ""}>${i.short || i.label || i.k}</label>`;
+          }).join("")}
+        </div>`).join("")}
+      </div>
+      <div class="kpp-foot">
+        <span class="kpp-n">已选 <b>${st.kpiOn.length}</b> / ${items.length} 项</span>
+        <span>未勾选的指标不显示卡片，数据仍在下方明细表里</span>
+        <button type="button" class="kpp-r" data-act="def" style="margin-left:auto">恢复默认</button>
+      </div>
+    </div>`;
+
+    wrap.querySelectorAll(".kh-t").forEach(b => {
+      b.onclick = () => {
+        if (b.disabled) return;
+        st.kpiCat = b.dataset.c;
+        saveState(page); paint();
+        try { buildKpiStrips(); } catch (e) {}
+      };
+    });
+    wrap.querySelector('[data-act="open"]').onclick = () => {
+      st.kpiOpen = !st.kpiOpen;
+      saveState(page); paint();
+    };
+    /* 复选框：勾上就加入、取消就移出，顺序始终按 items（即分类顺序） */
+    wrap.querySelectorAll("input[data-k]").forEach(inp => {
+      inp.onchange = () => {
+        const k = inp.dataset.k;
+        if (st.kpiOn.length === 1 && st.kpiOn[0] === k) return;
+        st.kpiOn = st.kpiOn.includes(k)
+          ? st.kpiOn.filter(x => x !== k)
+          : keys.filter(x => st.kpiOn.includes(x) || x === k);
+        if (st.kpiOn.length === 1) st.kpiCat = "all";
+        saveState(page); paint();
+      };
+    });
+    const allCk = wrap.querySelector('input[data-act="allck"]');
+    if (allCk) allCk.onchange = () => {
+      /* 取消全选只留第一项：这个区域不能一张卡都没有 */
+      st.kpiOn = allCk.checked ? keys.slice() : keys.slice(0, 1);
+      st.kpiCat = "all";
+      saveState(page); paint();
+    };
+    wrap.querySelector('[data-act="def"]').onclick = () => {
+      st.kpiOn = def.slice(); st.kpiCat = "all";
+      saveState(page); paint();
+    };
+    /* 空态的「加入该类」按钮在卡片容器里，不在 wrap 里 */
+    const addBtn = host.querySelector("[data-add]");
+    if (addBtn) {
+      addBtn.onclick = () => {
+        const gk = items.filter(i => i.cat === addBtn.dataset.add).map(i => i.k);
+        st.kpiOn = keys.filter(k => st.kpiOn.includes(k) || gk.includes(k));
+        saveState(page); paint();
+      };
+    }
+  };
+
+  paint();
+  try { buildKpiStrips(); } catch (e) {}
 }
 
 /* KPI 横滑条：给每个 .kpis 外面套一层 .kpi-strip，加左右箭头 + 鼠标拖拽。
