@@ -116,6 +116,19 @@
     border:1px solid transparent;background:none;color:var(--gold-2);cursor:pointer;transition:.15s;
   }
   .treset:hover{border-color:var(--gold);background:var(--gold-bg)}
+  .trange{display:inline-flex;align-items:center;gap:4px;margin-right:2px}
+  .trange-l{font-size:11px;color:var(--faint);letter-spacing:.08em;white-space:nowrap}
+  .tdate{
+    font-family:inherit;font-size:11px;padding:3px 6px;border:1px solid var(--line);
+    border-radius:100px;background:#fff;color:var(--ink);width:108px;outline:none;transition:.15s;
+  }
+  .tdate:focus{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-bg)}
+  .trange-s{font-size:11px;color:var(--faint)}
+  .trange-x{
+    appearance:none;border:1px solid transparent;background:none;font-family:inherit;
+    font-size:13px;line-height:1;color:var(--faint);cursor:pointer;padding:2px 5px;border-radius:100px;
+  }
+  .trange-x:hover{color:var(--gold-2);border-color:var(--gold);background:var(--gold-bg)}
   .tfoot-note{margin:10px 2px 0;font-size:11.5px;line-height:1.75;color:var(--muted)}
   .tfoot-note b{color:var(--ink-2);font-weight:600}
   .tfoot-note:empty{display:none}
@@ -278,6 +291,8 @@
   .up{color:var(--pos)} .down{color:var(--neg)}
   .kpi .k-rate{position:absolute;top:14px;right:16px;font-size:11.5px;padding:2px 7px;border-radius:4px;background:var(--gold-bg);color:var(--gold-2);font-weight:500}
   .kpi .k-rate.bad{background:#fdf1ef;color:#b8442f}
+  .kpihd .kh-cmp{font-size:10.5px;color:var(--gold-2);background:var(--gold-bg);border:1px solid #ece2c9;border-radius:100px;padding:2px 9px;white-space:nowrap}
+  .kpihd .kh-cmp b{font-weight:600}
   /* 业绩达成页：达成率紧跟目标，明确写「达成率 xx%」，不再是一个没有名字的百分比 */
   .kpi .k-chg{font-style:normal;font-size:10px;padding:1px 5px;border-radius:3px;background:var(--gold-bg);color:var(--gold-2);font-weight:500;margin-left:0;letter-spacing:0;border:1px solid #ece2c9;white-space:nowrap}
   .kpi .k-chg.bad{background:#fdf1ef;color:#b8442f;border-color:#f3ddd7}
@@ -791,9 +806,9 @@
   </div>
   <div class="wrap">
     <div class="sec-hd">
-      <p class="sec-t">链接明细<em id="pd-link-hint">产品 × 链接，按发货金额降序，最多 30 行</em></p>
+      <p class="sec-t">透视列明细<em id="pd-link-hint">产品 × 透视列，按发货金额降序，最多 30 行</em></p>
       <div class="tbar" id="tb-pd-link"></div>
-      <button type="button" class="expbtn" id="pd-link-png" title="把当前筛选后的链接明细整表导出为 PNG（2 倍图，放大也清晰）">导出图片</button>
+      <button type="button" class="expbtn" id="pd-link-png" title="把当前筛选后的透视列明细整表导出为 PNG（2 倍图，放大也清晰）">导出图片</button>
     </div>
     <div class="tblbox"><table id="tbl-pd-link"></table></div>
   </div>
@@ -1086,6 +1101,16 @@ document.addEventListener("click", () => {
   Object.keys(S).forEach(k => { S[k]._open = null; });
 });
 
+/* 改顶部日期区间时清掉各表的「表内时间段」：
+   表内时间段是在顶部区间之上再收窄，顶部一换还留着旧窗口，容易看到与顶部日期无关的数据。 */
+function clearTfDates(st) {
+  if (!st || !st.tf) return;
+  for (const ns in st.tf) {
+    const t = st.tf[ns];
+    if (t && (t.dFrom || t.dTo)) { t.dFrom = ""; t.dTo = ""; }
+  }
+}
+
 /* 生成筛选条 */
 function buildFilters(page, opts) {
   const host = $("#f-" + page);
@@ -1101,6 +1126,7 @@ function buildFilters(page, opts) {
       st.quick = k;
       const [a, b2] = presetRange(k);
       st.from = a; st.to = b2;
+      clearTfDates(st);
       saveState(page); renderPage(page);
     };
     host.appendChild(b);
@@ -1118,6 +1144,7 @@ function buildFilters(page, opts) {
   const apply = () => {
     st.quick = "custom";
     [st.from, st.to] = clampRange(i1.value, i2.value);
+    clearTfDates(st);
     saveState(page); renderPage(page);
   };
   i1.onchange = apply; i2.onchange = apply;
@@ -1197,12 +1224,21 @@ function tfGet(page, ns) {
   if (typeof t.sort !== "string") t.sort = "";
   if (t.dir !== 1 && t.dir !== -1) t.dir = -1;
   if (!(t.size >= 0)) t.size = 0;
+  /* 表内时间段（目前只给流量来源下钻表用）：空串＝不设，跟随顶部日期区间 */
+  if (typeof t.dFrom !== "string") t.dFrom = "";
+  if (typeof t.dTo !== "string") t.dTo = "";
   return t;
 }
 function tfOn(t) {
-  if (t.kw.trim()) return true;
+  if (t.kw.trim() || t.dFrom || t.dTo) return true;
   for (const k in t.sel) if ((t.sel[k] || []).length) return true;
   return false;
+}
+/* 表内时间段 → 生效的 [起, 止]；未设返回 null。只填一端时另一端取数据边界 */
+function tfDateRange(t) {
+  if (!DATES.length || (!t.dFrom && !t.dTo)) return null;
+  const a0 = t.dFrom || DATES[0], b0 = t.dTo || DATES[DATES.length - 1];
+  return clampRange(a0, b0);
 }
 /* dims: [{key,label,options,get(r)}] */
 function tfFilter(t, dims, rows, hay) {
@@ -1254,6 +1290,39 @@ function tfBar(o) {
   const host = $(o.host);
   if (host) {
     host.innerHTML = "";
+    /* 表内时间段：放在「表内筛选」标签左边（截图里红框那一块）。
+       只收窄这张表的数据，不影响上方 KPI / 图表；选完立即按新时间重绘整页，
+       让这张表的聚合（含同环比基准）都按新窗口重算。 */
+    if (o.dateRange) {
+      const wrap = document.createElement("span");
+      wrap.className = "trange";
+      const lb = document.createElement("span");
+      lb.className = "trange-l"; lb.textContent = "时间段";
+      const mkD = v => {
+        const i = document.createElement("input");
+        i.type = "date"; i.className = "tdate"; i.value = v || "";
+        if (DATES.length) { i.min = DATES[0]; i.max = DATES[DATES.length - 1]; }
+        return i;
+      };
+      const d1 = mkD(t.dFrom), d2 = mkD(t.dTo);
+      const sep = document.createElement("span");
+      sep.className = "trange-s"; sep.textContent = "~";
+      const apply = () => {
+        if (!d1.value && !d2.value) { t.dFrom = ""; t.dTo = ""; }
+        else {
+          const [a, b] = clampRange(d1.value || DATES[0], d2.value || DATES[DATES.length - 1]);
+          t.dFrom = a; t.dTo = b;
+        }
+        saveState(o.page); renderPage(o.page);
+      };
+      d1.onchange = apply; d2.onchange = apply;
+      const clr = document.createElement("button");
+      clr.type = "button"; clr.className = "trange-x"; clr.textContent = "×";
+      clr.title = "清除表内时间段，回到顶部日期区间";
+      clr.onclick = () => { t.dFrom = ""; t.dTo = ""; saveState(o.page); renderPage(o.page); };
+      wrap.append(lb, d1, sep, d2, clr);
+      host.appendChild(wrap);
+    }
     const tag = document.createElement("span");
     tag.className = "ttag"; tag.textContent = "表内筛选";
     tag.title = "在顶部日期/分类口径之上再收窄，只影响这张表，不影响上方指标与图表";
@@ -1299,7 +1368,7 @@ function tfBar(o) {
     rst.type = "button"; rst.className = "treset"; rst.textContent = "重置";
     rst.onclick = () => {
       t.kw = ""; t.sel = {}; t.sort = o.defSort || ""; t.dir = -1;
-      t.size = o.defSize || 0;
+      t.size = o.defSize || 0; t.dFrom = ""; t.dTo = "";
       dims.forEach(d => t.sel[d.key] = []);
       const fk = foldOf(o.tableSel);
       if (fk) delete FOLD_OPEN[fk];             // 重置＝回到默认收起
@@ -1473,6 +1542,28 @@ function uvDedupOf(from, to) {
   return (r && r.uv != null) ? { uv: r.uv, est: false } : null;
 }
 
+/* 环比对比期：整月→上一自然月（跨多月整段前移）；单端对齐→同月同日；
+   普通区间→紧邻的上一等长区间。抽出来给 periodCompare 与流量来源下钻表的
+   「表内时间段」共用——表内收窄时间后，对比基准也得按收窄后的区间重算。 */
+function prevCompareRange(from, to, n) {
+  const fromIsMS = from === monthStart(from);
+  const toIsME = to === monthEnd(to);
+  if (n == null) n = diffDays(from, to) + 1;
+  let mFrom, mTo;
+  if (fromIsMS && toIsME) {
+    const span = monthIndex(to) - monthIndex(from) + 1;
+    mTo = addDays(monthStart(from), -1);
+    mFrom = addMonths(monthStart(from), -span);
+  } else if (fromIsMS || toIsME) {
+    mFrom = fromIsMS ? addMonths(from, -1) : shiftMonthSameDay(from, -1);
+    mTo = toIsME ? addDays(monthStart(to), -1) : shiftMonthSameDay(to, -1);
+  } else {
+    mTo = addDays(from, -1);
+    mFrom = addDays(mTo, -(n - 1));
+  }
+  return [mFrom, mTo];
+}
+
 /* 同比 / 环比 */
 function periodCompare(page) {
   const st = S[page];
@@ -1483,23 +1574,7 @@ function periodCompare(page) {
   // 环比：月度口径优先对齐到「上一个自然月」，不按等长天数往前推。
   // 原来只有 grain=month 才整月对齐，于是「按日」选 11-01~11-30 时会取 10-02~10-31
   // —— 漏掉 10-01（基数偏低、环比虚高），而且和「11 月比 10 月」的说法不符。
-  const fromIsMS = st.from === monthStart(st.from);   // 从月初开始
-  const toIsME = st.to === monthEnd(st.to);           // 到月末结束
-  let mFrom, mTo;
-  if (fromIsMS && toIsME) {
-    // 完整自然月 → 完整上一自然月（跨多月时整段前移）
-    const span = monthIndex(st.to) - monthIndex(st.from) + 1;
-    mTo = addDays(monthStart(st.from), -1);
-    mFrom = addMonths(monthStart(st.from), -span);
-  } else if (fromIsMS || toIsME) {
-    // 只有一端对齐（当月累计数据未走完 / 月中起的半月）→ 同月同日，保证月度可比
-    mFrom = fromIsMS ? addMonths(st.from, -1) : shiftMonthSameDay(st.from, -1);
-    mTo = toIsME ? addDays(monthStart(st.to), -1) : shiftMonthSameDay(st.to, -1);
-  } else {
-    // 普通自定义区间（月中某几天）→ 等长前窗口，不与本期重叠
-    mTo = addDays(st.from, -1);
-    mFrom = addDays(mTo, -(n - 1));
-  }
+  const [mFrom, mTo] = prevCompareRange(st.from, st.to, n);
   let mom = null;
   if (DIDX[mFrom] != null && DIDX[mTo] != null) mom = aggRange(DIDX[mFrom], DIDX[mTo]);
 
@@ -2249,15 +2324,17 @@ const cAov = o => o[CM.BUY] ? o[CM.GMV] / o[CM.BUY] : null;
 const cNew = o => o[CM.UV] ? o[CM.NEW] / o[CM.UV] : null;
 const cVid = o => o[CM.UV] ? o[CM.VID] / o[CM.UV] : null;
 
-function yoyCell(cur, base) {
+function yoyCell(cur, base, tip) {
+  /* tip：对比期说明，挂 title 上（数值本身不带方向字样：表内列头已写，KPI 看上方「对比基准」） */
+  const tt = tip ? ` title="${tip}"` : "";
   if (cur == null || base == null || !isFinite(cur) || !isFinite(base) || base === 0)
-    return `<span class="yoy flat">—</span>`;
+    return `<span class="yoy flat"${tt}>—</span>`;
   const r = cur / base - 1;
-  if (Math.abs(r) < 0.0005) return `<span class="yoy flat">0.0%</span>`;
+  if (Math.abs(r) < 0.0005) return `<span class="yoy flat"${tt}>0.0%</span>`;
   // 基数过小（去年个位数）时同比会放大成天文数字，失去业务意义，做截断
   if (r >= 5)
     return `<span class="yoy up" title="基数 ${fmtInt(base)}，过小导致同比失真">>+500%</span>`;
-  return `<span class="yoy ${r > 0 ? "up" : "down"}">${r > 0 ? "+" : "\u2212"}${Math.abs(r * 100).toFixed(1)}%</span>`;
+  return `<span class="yoy ${r > 0 ? "up" : "down"}"${tt}>${r > 0 ? "+" : "\u2212"}${Math.abs(r * 100).toFixed(1)}%</span>`;
 }
 
 /* 渠道走势图可选指标 */
@@ -2315,8 +2392,18 @@ function renderChannel() {
     paintFold();
   };
   const from = st.from, to = st.to;
-  const yFrom = shiftYear(from), yTo = shiftYear(to);
-  const hasYoy = DATES.length && yFrom >= DATES[0];
+
+  /* 对比基准：顶部「对比」控件（环比 / 同比 / 自定义）统一驱动本页
+     KPI 徽章 + 表内「UV / GMV 对比」两列；不再各自写死「同比」。
+     cmpBaseOf 为 null（自定义未选 / 超出数据范围）时，这些格子显示「—」并在提示里说明。 */
+  const pcCh = periodCompare("channel");
+  const cmpCh = cmpState("channel");
+  const cmpBase = cmpBaseOf("channel", pcCh);
+  const cmpShort = cmpCh.mode === "yoy" ? "同比" : cmpCh.mode === "custom" ? "对比" : "环比";
+  const hasCmp = !!cmpBase;
+  const cmpFrom = hasCmp ? cmpBase.a : null, cmpTo = hasCmp ? cmpBase.b : null;
+  const cmpTip = hasCmp ? `对比期 ${cmpBase.lab} ${cmpFrom} ~ ${cmpTo}`
+    : (cmpCh.mode === "custom" ? "请先选对比起止日期" : "对比期超出数据范围");
 
   /* 渠道源始于 2025-01：2024 段整段为空，空态文案要说清原因，别让人以为是筛选筛掉了 */
   const EMPTY_CH = inHistZone(from, to)
@@ -2330,39 +2417,42 @@ function renderChannel() {
   const L3 = allow ? (C.l3 || []).filter(x => allow.has(x.s)) : (C.l3 || []);
 
   const a1 = chAgg(C.l1, x => x.p, from, to);
-  const a1y = chAgg(C.l1, x => x.p, yFrom, yTo);
+  const a1b = hasCmp ? chAgg(C.l1, x => x.p, cmpFrom, cmpTo) : new Map();
   const a2 = chAgg(L2, x => x.p + " ||| " + x.n, from, to);
-  const a2y = chAgg(L2, x => x.p + " ||| " + x.n, yFrom, yTo);
+  const a2b = hasCmp ? chAgg(L2, x => x.p + " ||| " + x.n, cmpFrom, cmpTo) : new Map();
   const acat = chAgg(C.cat, x => x.c, from, to);
   const t1 = chSum(a1), t2 = chSum(a2), tc = chSum(acat);
 
-  const { cur } = periodCompare("channel");
+  const cur = pcCh.cur;
   const shopUV = cur.UV, shopGMV = cur.GMV;
 
   /* ---------- KPI：按六类归档（交易 / 流量 / 转化），可自定义勾选 ---------- */
   const kpi = (k, cat, l, v, sub, yoy) => ({ k, cat, l, v, sub, yoy });
+  /* 徽章跟随顶部对比基准（对比期见 KPI 标题栏的「对比基准」标签与悬停提示） */
+  const b1 = hasCmp ? chSum(a1b) : null;
+  const kv = (cur, pick) => yoyCell(cur, b1 ? pick(b1) : null, cmpTip);
   const list = [
     kpi("chGMV", "trade", "渠道 GMV 合计", fmtMoney(t1[CM.GMV]),
       `店铺 GMV ${fmtMoney(shopGMV)}　重复归因 ${shopGMV && t1[CM.GMV] >= shopGMV ? "+" : ""}${fmtRate(shopGMV ? t1[CM.GMV] / shopGMV - 1 : null)}`,
-      yoyCell(t1[CM.GMV], hasYoy ? chSum(a1y)[CM.GMV] : null)),
+      kv(t1[CM.GMV], b => b[CM.GMV])),
     kpi("chBUY", "trade", "支付买家数", fmtInt(t1[CM.BUY]),
       `下单买家 ${fmtInt(t1[CM.ORD])}　下单→支付 ${fmtRate(t1[CM.ORD] ? t1[CM.BUY] / t1[CM.ORD] : null)}`,
-      yoyCell(t1[CM.BUY], hasYoy ? chSum(a1y)[CM.BUY] : null)),
+      kv(t1[CM.BUY], b => b[CM.BUY])),
     kpi("chUV", "flow", "渠道 UV 合计", fmtInt(t1[CM.UV]),
       `店铺 UV ${fmtInt(shopUV)}　重复归因 ${shopUV && t1[CM.UV] >= shopUV ? "+" : ""}${fmtRate(shopUV ? t1[CM.UV] / shopUV - 1 : null)}`,
-      yoyCell(t1[CM.UV], hasYoy ? chSum(a1y)[CM.UV] : null)),
+      kv(t1[CM.UV], b => b[CM.UV])),
     kpi("chVID", "flow", "短视频引导 UV 占比", fmtRate(cVid(t1)),
       `引导访客 ${fmtInt(t1[CM.VID])}　新客率 ${fmtRate(cNew(t1))}`,
-      yoyCell(cVid(t1), hasYoy ? cVid(chSum(a1y)) : null)),
+      kv(cVid(t1), cVid)),
     kpi("chCR", "conv", "渠道 CR", fmtRate(cCR(t1)),
       `UV 价值 ¥${(cUvV(t1) || 0).toFixed(2)}`,
-      yoyCell(cCR(t1), hasYoy ? cCR(chSum(a1y)) : null)),
+      kv(cCR(t1), cCR)),
     kpi("chADDU", "conv", "加购人数", fmtInt(t1[CM.ADD]),
       `加购率 ${fmtRate(cAdd(t1))}　商品收藏 ${fmtInt(t1[CM.FAV])}`,
-      yoyCell(t1[CM.ADD], hasYoy ? chSum(a1y)[CM.ADD] : null)),
+      kv(t1[CM.ADD], b => b[CM.ADD])),
     kpi("chADD", "conv", "加购率", fmtRate(cAdd(t1)),
       `加购 ${fmtInt(t1[CM.ADD])}　关注店铺 ${fmtInt(t1[CM.ATT])}`,
-      yoyCell(cAdd(t1), hasYoy ? cAdd(chSum(a1y)) : null))
+      kv(cAdd(t1), cAdd))
   ].map(c => ({
     k: c.k, cat: c.cat, label: c.l, short: c.l.replace(" 合计", "").replace("占比", ""),
     html: `<div class="kpi">
@@ -2372,7 +2462,12 @@ function renderChannel() {
       <div class="k-rate num" style="background:transparent;padding:0;top:17px;right:18px">${c.yoy}</div>
     </div>`
   }));
-  kpiSection("channel", "kpi-channel", list, { ver: 2, add: ["chADDU"] });
+  /* 对比基准标签：说明这一排徽章和下面两张表的对比列都按它算（随顶部「对比」切换） */
+  const cmpName = cmpCh.mode === "yoy" ? "同比" : cmpCh.mode === "custom" ? "自定义" : "环比";
+  const cmpTag = `<span class="kh-cmp" title="KPI 徽章与表内 UV / GMV 列统一按此对比期计算：`
+    + `${hasCmp ? `${cmpBase.lab} ${cmpFrom} ~ ${cmpTo}` : cmpTip}">对比基准 <b>${cmpName}</b>`
+    + `${hasCmp ? ` · ${cmpFrom.slice(2)} ~ ${cmpTo.slice(2)}` : ""}</span>`;
+  kpiSection("channel", "kpi-channel", list, { ver: 2, add: ["chADDU"], cmpTag });
 
   /* ---------- 一级渠道走势 ---------- */
   const pNames = C.l1_names || [];
@@ -2565,21 +2660,45 @@ function renderChannel() {
     <td class="num">${cUvV(o) == null ? "—" : "¥" + cUvV(o).toFixed(1)}</td>
     <td class="num">${fmtRate1(cAdd(o))}</td>
     <td class="num">${fmtRate1(cNew(o))}</td>
-    <td class="num">${hasYoy ? yoyCell(o[CM.UV], oyUV) : "—"}</td>
-    <td class="num">${hasYoy ? yoyCell(o[CM.GMV], oyGMV) : "—"}</td>`;
+    <td class="num"${tHasCmp && oyUV != null ? ` title="${tCmpTip}　基准 ${fmtInt(oyUV)}"` : ""}>${tHasCmp ? yoyCell(o[CM.UV], oyUV) : "—"}</td>
+    <td class="num"${tHasCmp && oyGMV != null ? ` title="${tCmpTip}　基准 ${fmtMoney(oyGMV)}"` : ""}>${tHasCmp ? yoyCell(o[CM.GMV], oyGMV) : "—"}</td>`;
 
   /* ---------- 二级渠道表（三级并入：点行原地展开） ---------- */
   const meta = new Map();
   (C.l2_meta || []).forEach(m => meta.set(m.p + " ||| " + m.n, m));
-  const e2 = [...a2.entries()];
-  const catOpts = [...new Set(e2.map(([k]) => (meta.get(k) || {}).cat).filter(Boolean))].sort();
+  /* ---------- 表内时间段（流量来源下钻表专用） ----------
+     顶部日期区间管全页（KPI / 走势 / 结构图）；这张表的「时间段」只在顶部区间之上
+     再收窄本表，并把本表的同环比基准一起换算到新窗口：
+     环比=紧邻上一等长区间（规则同顶部），同比=去年同窗口，自定义=仍用顶部选定的对比期。 */
+  const tblRange = tfDateRange(tfGet("channel", "ch2"));
+  const tFrom = tblRange ? tblRange[0] : from;
+  const tTo = tblRange ? tblRange[1] : to;
+  const tDate = !!tblRange && (tFrom !== from || tTo !== to);
+  let tCmpFrom = cmpFrom, tCmpTo = cmpTo, tHasCmp = hasCmp, tCmpLab = hasCmp ? cmpBase.lab : "";
+  if (tDate && hasCmp) {
+    if (cmpCh.mode === "yoy") { tCmpFrom = shiftYear(tFrom); tCmpTo = shiftYear(tTo); }
+    else if (cmpCh.mode === "mom") { [tCmpFrom, tCmpTo] = prevCompareRange(tFrom, tTo); }
+    if (DIDX[tCmpFrom] == null || DIDX[tCmpTo] == null) { tHasCmp = false; tCmpFrom = null; tCmpTo = null; }
+  }
+  const tCmpTip = tHasCmp ? `对比期 ${tCmpLab} ${tCmpFrom} ~ ${tCmpTo}`
+    : (cmpCh.mode === "custom" ? "请先选对比起止日期" : "对比期超出数据范围");
+  const sameWin = tFrom === from && tTo === to;
+  const a1t = sameWin ? a1 : chAgg(C.l1, x => x.p, tFrom, tTo);
+  const a2t = sameWin ? a2 : chAgg(L2, x => x.p + " ||| " + x.n, tFrom, tTo);
+  const sameCmp = tHasCmp && hasCmp && tCmpFrom === cmpFrom && tCmpTo === cmpTo;
+  const a1tb = tHasCmp ? (sameCmp ? a1b : chAgg(C.l1, x => x.p, tCmpFrom, tCmpTo)) : new Map();
+  const a2tb = tHasCmp ? (sameCmp ? a2b : chAgg(L2, x => x.p + " ||| " + x.n, tCmpFrom, tCmpTo)) : new Map();
+  const aggT = sameWin ? null : aggRange(DIDX[tFrom], DIDX[tTo]);
+  const shopUVt = aggT ? aggT.UV : shopUV, shopGMVt = aggT ? aggT.GMV : shopGMV;
+  const e2 = [...a2t.entries()];
+  const catOpts = [...new Set([...a2.keys()].map(k => (meta.get(k) || {}).cat).filter(Boolean))].sort();
 
   /* 三级来源按「一级 ||| 二级」归到二级名下。单独那张「三级流量来源」表已取消：
      它和二级是同一份数据的两个切面，放在两处要来回对着看，还容易读成父子加总。
      现在点二级行就地展开，看的永远是"这一条渠道下面是什么"。 */
   const l3rows = (() => {
-    const m3 = chAgg(L3, x => x.p + " ||| " + x.s + " ||| " + x.n, from, to);
-    const m3y = chAgg(L3, x => x.p + " ||| " + x.s + " ||| " + x.n, yFrom, yTo);
+    const m3 = chAgg(L3, x => x.p + " ||| " + x.s + " ||| " + x.n, tFrom, tTo);
+    const m3y = tHasCmp ? chAgg(L3, x => x.p + " ||| " + x.s + " ||| " + x.n, tCmpFrom, tCmpTo) : new Map();
     const out = [];
     m3.forEach((o, k) => {
       const [p, s2, n] = k.split(" ||| ");
@@ -2642,7 +2761,7 @@ function renderChannel() {
       gm.get(p).push(e);
     });
     const noTF = view.length === e2.length;
-    const lv1Of = p => ((noTF && a1.get(p)) ? a1.get(p) : chSum(new Map(gm.get(p) || [])));
+    const lv1Of = p => ((noTF && a1t.get(p)) ? a1t.get(p) : chSum(new Map(gm.get(p) || [])));
     const groups = [...gm.entries()]
       .map(([p, rows]) => ({ p, rows, o: lv1Of(p) }))
       .sort((a, b) => b.o[CM.UV] - a.o[CM.UV]);
@@ -2650,17 +2769,17 @@ function renderChannel() {
     const base = chSum(new Map(groups.map(g => [g.p, g.o])));
     const sumY = rows => {
       const m = new Map();
-      rows.forEach(([k]) => { const y = a2y.get(k); if (y) m.set(k, y); });
+      rows.forEach(([k]) => { const y = a2tb.get(k); if (y) m.set(k, y); });
       return m.size ? chSum(m) : null;
     };
-    const y1Of = (p, rows) => ((noTF && a1y.get(p)) ? a1y.get(p) : sumY(rows));
+    const y1Of = (p, rows) => ((noTF && a1tb.get(p)) ? a1tb.get(p) : sumY(rows));
 
     const head = `<thead><tr><th>流量来源</th><th>层级 / 大类</th>`
       + tfTh(tCh2, "uv", "UV") + tfTh(tCh2, "", "UV 占比") + tfTh(tCh2, "gmv", "GMV")
       + tfTh(tCh2, "", "GMV 占比", "占当前合计") + tfTh(tCh2, "cr", "CR") + tfTh(tCh2, "buy", "支付买家数")
       + tfTh(tCh2, "", "客单价") + tfTh(tCh2, "uvv", "UV 价值") + tfTh(tCh2, "add", "加购率")
       + tfTh(tCh2, "", "新客率", "÷ 本行UV")
-      + tfTh(tCh2, "", "UV 同比") + tfTh(tCh2, "", "GMV 同比") + `</tr></thead>`;
+      + tfTh(tCh2, "", `UV ${cmpShort}`) + tfTh(tCh2, "", `GMV ${cmpShort}`) + `</tr></thead>`;
 
     const open1 = new Set(st.open1 || []);
     const open3 = new Set(st.open3 || []);
@@ -2693,7 +2812,7 @@ function renderChannel() {
       g.rows.forEach(([k, o]) => {
         const [p, n] = k.split(" ||| ");
         const m = meta.get(k) || {};
-        const oy = a2y.get(k);
+        const oy = a2tb.get(k);
         const kids = l3BySec.get(k) || [];
         const isOpen3 = open3.has(k) && kids.length > 0;
         if (focus && k !== fk) { restN++; if (restName.length < 3) restName.push(n); return; }
@@ -2714,7 +2833,7 @@ function renderChannel() {
       }
     });
 
-    const totRow = `<tr class="total"><td>合计 <span class="dim" style="margin-left:6px">÷ 店铺 GMV ${fmtRate(shopGMV ? base[CM.GMV] / shopGMV : null)}（含多渠道重复归因，非覆盖率）</span></td><td></td>
+    const totRow = `<tr class="total"><td>合计 <span class="dim" style="margin-left:6px">÷ 店铺 GMV ${fmtRate(shopGMVt ? base[CM.GMV] / shopGMVt : null)}（含多渠道重复归因，非覆盖率）</span></td><td></td>
       <td class="num">${fmtInt(base[CM.UV])}</td><td class="num">100.00%</td>
       <td class="num">${fmtMoney(base[CM.GMV])}</td><td class="num">100.00%</td>
       <td class="num">${fmtRate(cCR(base))}</td><td class="num">${fmtInt(base[CM.BUY])}</td>
@@ -2722,11 +2841,18 @@ function renderChannel() {
       <td class="num">${cUvV(base) == null ? "—" : "¥" + cUvV(base).toFixed(1)}</td>
       <td class="num">${fmtRate1(cAdd(base))}</td><td class="num">${fmtRate1(cNew(base))}</td>
       <td class="num"></td><td class="num"></td></tr>`;
+    const emptyT = tDate
+      ? (inHistZone(tFrom, tTo)
+        ? "表内时间段落在 2024 段（渠道源始于 2025-01，2024 只有店铺汇总月报）"
+        : "表内时间段内没有渠道数据")
+      : EMPTY_CH;
     $("#tbl-ch2").innerHTML = head + `<tbody>${view.length ? body + totRow
-      : `<tr><td colspan="14" class="tempty">${EMPTY_CH}</td></tr>`}</tbody>`;
-    tfNote("#ch2-hint", tfOn(tCh2)
+      : `<tr><td colspan="14" class="tempty">${emptyT}</td></tr>`}</tbody>`;
+    const cmpNote = `　·　${cmpShort}：${tHasCmp ? `${tCmpLab} ${tCmpFrom} ~ ${tCmpTo}` : tCmpTip}`;
+    const dateNote = tDate ? `　·　表内时间段 ${tFrom} ~ ${tTo}（${diffDays(tFrom, tTo) + 1} 天，只影响本表）` : "";
+    tfNote("#ch2-hint", (tfOn(tCh2)
       ? `筛选后 <b>${view.length}</b> / ${e2.length} 个二级渠道，占比与合计按筛选后重算`
-      : `点一级行展开二级、点二级行展开三级；一级 / 二级 / 三级均取源表原值，三级只做明细`);
+      : `点一级行展开二级、点二级行展开三级；一级 / 二级 / 三级均取源表原值，三级只做明细`) + dateNote + cmpNote);
 
     /* 一级行：整表重绘（要一次插/删多行）；二级行：只动本行下面那块三级面板 */
     $$("#tbl-ch2 tr.exp").forEach(tr => tr.onclick = () => {
@@ -2764,7 +2890,7 @@ function renderChannel() {
     });
   };
   const tCh2 = tfBar({ host: "#tb-ch2", page: "channel", ns: "ch2", tableSel: "#tbl-ch2",
-    dims: DIM_CH2, defSort: "uv", ph: "搜索二级渠道 / 大类", paint: paintCh2 });
+    dims: DIM_CH2, defSort: "uv", ph: "搜索二级渠道 / 大类", paint: paintCh2, dateRange: true });
   paintCh2();
 
   /* 展开状态的操作条：一次展开几十个面板会很重，给个「全部收起」兜底 */
@@ -2802,7 +2928,7 @@ function renderChannel() {
   const FC = C.flowcat || [];
   const fcRows2 = (() => {
     const m = chAgg(FC, x => x.c1 + " ||| " + x.c2, from, to);
-    const my = chAgg(FC, x => x.c1 + " ||| " + x.c2, yFrom, yTo);
+    const my = hasCmp ? chAgg(FC, x => x.c1 + " ||| " + x.c2, cmpFrom, cmpTo) : new Map();
     const out = [];
     m.forEach((o, k) => {
       const [c1, c2] = k.split(" ||| ");
@@ -2832,7 +2958,7 @@ function renderChannel() {
       + tfTh(tFc, "uv", "UV") + tfTh(tFc, "", "UV 占比") + tfTh(tFc, "gmv", "GMV")
       + tfTh(tFc, "", "GMV 占比") + tfTh(tFc, "cr", "CR") + tfTh(tFc, "buy", "支付买家数")
       + tfTh(tFc, "", "客单价") + tfTh(tFc, "uvv", "UV 价值") + tfTh(tFc, "add", "加购率")
-      + tfTh(tFc, "", "新客率", "÷ 本行UV") + tfTh(tFc, "", "UV 同比") + tfTh(tFc, "", "GMV 同比")
+      + tfTh(tFc, "", "新客率", "÷ 本行UV") + tfTh(tFc, "", `UV ${cmpShort}`) + tfTh(tFc, "", `GMV ${cmpShort}`)
       + `</tr></thead>`;
     const gm = new Map();
     view.forEach(r => {
@@ -2870,9 +2996,10 @@ function renderChannel() {
     const totRow = `<tr class="total"><td>合计<span class="dim" style="margin-left:6px">${view.length} 个二级类目</span></td><td></td>`
       + chCells(base, base, null, null) + `</tr>`;
     $("#tbl-fc").innerHTML = head + `<tbody>${body}${totRow}</tbody>`;
-    tfNote("#fc-hint", tfOn(tFc)
+    tfNote("#fc-hint", (tfOn(tFc)
       ? `筛选后 <b>${view.length}</b> / ${fcRows2.length} 个「类目 × 二级」组合，占比与合计按筛选后重算`
-      : `按「流量来源匹配表」归类，${fcC1.length} 个自定义类目；点类目行展开二级`);
+      : `按「流量来源匹配表」归类，${fcC1.length} 个自定义类目；点类目行展开二级`)
+      + `　·　${cmpShort}：${hasCmp ? `${cmpBase.lab} ${cmpFrom} ~ ${cmpTo}` : cmpTip}`);
     $$("#tbl-fc tr.exp").forEach(tr => tr.onclick = () => {
       const c1 = tr.dataset.c1;
       if (!Array.isArray(st.fcOpen)) st.fcOpen = [];
@@ -3387,8 +3514,6 @@ function renderProduct() {
     { k: "发货金额", cat: "trade", label: "发货金额", short: "发货金额",
       html: kpiCard("发货金额", fmtMoney(ship),
         `GMV ${fmtMoney(T.gmv)}${refOK ? `　退款率 ${fmtRate(pctOf(T.only + T.ret, T.gmv))}` : ""}`) },
-    { k: "支付件数", cat: "trade", label: "支付件数", short: "支付件数",
-      html: kpiCard("支付件数", fmtInt(T.qty), `件单价 ${T.qty ? "¥" + Math.round(T.gmv / T.qty).toLocaleString("zh-CN") : "—"}`) },
     { k: "TOP10", cat: "trade", label: "TOP10 链接集中度", short: "TOP10 集中度",
       html: kpiCard("TOP10 链接集中度", fmtRate(pctOf(top10, ship)), `前 10 条合计 ${fmtMoney(top10)}　有发货 ${fmtInt(adv.length)} 条`) },
     /* 「详情页访客」原只写「详情页转化率 X%」，看不出这个数是什么维度。
@@ -3406,7 +3531,8 @@ function renderProduct() {
         (T.buyers && T.uv) ? `发货金额 ÷ 客单价 ÷ UV　比 CR 更严：已扣掉退款` : "缺客单价或访客数，算不出") },
     { k: "投放金额", cat: "ad", label: "投放金额", short: "投放金额",
       html: kpiCard("投放金额", adOK ? fmtMoney(T.spend) : "—",
-        adOK ? `占发货金额 ${fmtRate(pctOf(T.spend, ship))}　占 GMV ${fmtRate(pctOf(T.spend, T.gmv))}`
+        adOK ? (refOK ? `占 GSV ${fmtRate(pctOf(T.spend, T.gmv - T.only - T.ret))}`
+                       : "占 GSV —（本区间缺退款明细）")
              : `投放源始于 ${covFrom("ad")}，本区间无投放数据`) }
   ]);
 
@@ -3640,7 +3766,7 @@ function renderProduct() {
       return s;
     };
 
-    let head = `<thead><tr><th>产品</th><th class="tl">链接</th>`;
+    let head = `<thead><tr><th>产品</th><th class="tl">透视列</th>`;
     COLS.forEach(c => {
       head += tfTh(tLink, c.sort || "", c.t, c.sub || "");
       if (c.cmp && cmpPickSet.has(c.cmp)) {
@@ -3687,26 +3813,26 @@ function renderProduct() {
             body += `<tr>${pcell}<td class="tl">${n0}</td>`
               + cellsOf(o, momMap.get(o.k), yoyMap.get(o.k)) + `</tr>`;
           });
-          body += `<tr class="sub"><td class="sum-k"><b>${g.p0} 汇总</b><em>${g.list.length} 条链接</em></td><td></td>`
+          body += `<tr class="sub"><td class="sum-k"><b>${g.p0} 汇总</b><em>${g.list.length} 条透视列</em></td><td></td>`
             + cellsOf(g.sum, foldMap(momMap, g.list), foldMap(yoyMap, g.list)) + `</tr>`;
         });
-        body += `<tr class="sub sub-cat"><td class="sum-k"><b>${cat.c0} 汇总</b><em>${prodList.length} 条产品线 · ${cat.all.length} 条链接</em></td><td></td>`
+        body += `<tr class="sub sub-cat"><td class="sum-k"><b>${cat.c0} 汇总</b><em>${prodList.length} 条产品线 · ${cat.all.length} 条透视列</em></td><td></td>`
           + cellsOf(cat.sum, foldMap(momMap, cat.all), foldMap(yoyMap, cat.all)) + `</tr>`;
       });
     }
     const more = (tLink.size > 0 && view.length > tLink.size)
       ? `<tr><td colspan="${cols}" class="tmore">已显示前 ${tLink.size} 行，共 ${view.length} 条符合条件（占比分母为筛选后全量，各级汇总只统计已显示的行）</td></tr>` : "";
     /* 各级汇总走「所见即所得」：只算当前显示出来的行，否则 30 行表配一个 78 行的合计会被误读 */
-    const totRow = `<tr class="total"><td>合计<span class="dim" style="margin-left:6px">${shown.length} 条链接</span></td><td></td>`
+    const totRow = `<tr class="total"><td>合计<span class="dim" style="margin-left:6px">${shown.length} 条透视列</span></td><td></td>`
       + cellsOf(foldRows(shown), foldMap(momMap, shown), foldMap(yoyMap, shown)) + `</tr>`;
     $("#tbl-pd-link").innerHTML = head + `<tbody>${shown.length ? body + more + totRow
-      : `<tr><td colspan="${cols}" class="tempty">没有符合条件的链接</td></tr>`}</tbody>`;
+      : `<tr><td colspan="${cols}" class="tempty">没有符合条件的透视列</td></tr>`}</tbody>`;
     const cmpTxt = cmpPick.map(f => f.t).join("、");
     /* 隐藏行数要写出来，否则「66 条怎么只剩 58 条」会变成对不上账的疑问 */
-    const hidTxt = hidLink ? `　·　另有 ${hidLink} 条区间内零数据的链接已隐藏` : "";
+    const hidTxt = hidLink ? `　·　另有 ${hidLink} 条区间内零数据的透视列已隐藏` : "";
     tfNote("#pd-link-hint", (tfOn(tLink)
-      ? `筛选后 <b>${shown.length}</b> / ${linkArr.length} 条链接，占比与汇总按当前视图重算`
-      : `大类 → 产品线 → 链接，按发货金额降序，最多 ${tLink.size > 0 ? tLink.size : "全部"} 行`
+      ? `筛选后 <b>${shown.length}</b> / ${linkArr.length} 条透视列，占比与汇总按当前视图重算`
+      : `大类 → 产品线 → 透视列，按发货金额降序，最多 ${tLink.size > 0 ? tLink.size : "全部"} 行`
         + `；同环比字段：${cmpTxt}`) + hidTxt + gmvNote);
 
     /* 导出图片：按「当前筛选 + 当前同环比字段」整表出图（含被折叠的部分），2 倍图放大不糊 */
@@ -3714,15 +3840,15 @@ function renderProduct() {
     if (pngBtn) {
       pngBtn.disabled = !shown.length;
       pngBtn.onclick = () => exportTablePng($("#tbl-pd-link"), {
-        title: "链接明细", page: KEY, file: "链接明细",
-        sub: `${st.from} ~ ${st.to}　·　${shown.length} 条链接　·　同环比：${cmpTxt}`
+        title: "透视列明细", page: KEY, file: "透视列明细",
+        sub: `${st.from} ~ ${st.to}　·　${shown.length} 条透视列　·　同环比：${cmpTxt}`
           + `　·　大类 ${dimName(st.dims.cats, "cats")}　产品线 ${dimName(st.dims.prods, "prods")}`
       });
     }
   };
   const tLink = tfBar({ host: "#tb-pd-link", page: KEY, ns: "link", tableSel: "#tbl-pd-link",
     dims: DIM_LINK, sizes: [30, 50, 100, 0], defSize: 30, defSort: "ship",
-    ph: "搜索产品 / 链接名", paint: paintLink });
+    ph: "搜索产品 / 透视列", paint: paintLink });
   /* 环同比字段选择器：4 个字段 × 环/同 全开是 8 列，表格一定横向爆掉。
      放在表格上方单独一行，随时增减，状态跟着页面存 localStorage。 */
   const paintCmpBar = () => {
@@ -3777,8 +3903,16 @@ function renderProduct() {
     rate: o => (o.gmv ? (o.only + o.ret) / o.gmv : null),
     dabo: o => (o.gmv ? o.gmvDabo / o.gmv : null)
   };
-  const DIM_PDL = [{ key: "dabo", label: "达播", options: ["含达播", "无达播"],
-    get: o => (o.gmvDabo > 0 ? "含达播" : "无达播") }];
+  /* 产品线自定义筛选（多选，面板内自带全选 / 重置）：原来只有关键词框带原生 datalist，
+     选一项就等于精确搜索、想多选只能反复改关键词。现在挂成正式维度，关键词搜索保留。
+     options 排序与 datalist 历史顺序一致（zh 排序），其余表内筛选照旧。 */
+  const DIM_PDL = [
+    { key: "prods2", label: "产品线",
+      options: [...new Set(lineArr.map(o => o.k.split(" ||| ")[1]))].sort((a, b) => a.localeCompare(b, "zh")),
+      get: o => o.k.split(" ||| ")[1] },
+    { key: "dabo", label: "达播", options: ["含达播", "无达播"],
+      get: o => (o.gmvDabo > 0 ? "含达播" : "无达播") }
+  ];
   const paintPdLine = () => {
     let view = tfOrder(tPdLine, tfFilter(tPdLine, DIM_PDL, lineArr, o => o.k.replace(" ||| ", " ")), "ship", SORT_PDL);
     /* 大类分组：组间按大类发货额降序，组内保持当前排序 */
@@ -3917,22 +4051,8 @@ function renderProduct() {
     };
   };
   paintLineBar();
-  /* 搜索产品线加下拉提示：用原生 datalist，不引第三方组件，手机端也能弹 */
-  {
-    const kwEl = document.querySelector("#tb-pd-line input.tinp");
-    if (kwEl) {
-      let dl = document.getElementById("dl-pdline");
-      if (!dl) {
-        dl = document.createElement("datalist");
-        dl.id = "dl-pdline";
-        document.body.appendChild(dl);
-      }
-      dl.innerHTML = [...new Set(lineArr.map(o => o.k.split(" ||| ")[1]))]
-        .sort((a, b) => a.localeCompare(b, "zh")).map(n => `<option value="${n}"></option>`).join("");
-      kwEl.setAttribute("list", "dl-pdline");
-      kwEl.setAttribute("autocomplete", "off");
-    }
-  }
+  /* 搜索产品线下面原来挂的是原生 datalist（浏览器自带下拉，一项项点、没有全选/重置）；
+     现由上方「产品线」多选维度接管筛选，关键词框只做纯文本搜索。 */
 
   const covWarn = [];
   if (!refOK) covWarn.push(`退款（仅退款 / 退货退款）源始于 ${covFrom("refund")}`);
@@ -4280,6 +4400,7 @@ function kpiSection(page, hostId, items, opt) {
     const cnt = c => on.filter(i => i.cat === c).length;
     wrap.innerHTML = `<div class="kpihd">
       <span class="kh-l">核心指标</span>
+      ${opt.cmpTag || ""}
       <div class="kh-tabs">
         <button type="button" class="kh-t${view === "all" ? " on" : ""}" data-c="all">全部 <b>${on.length}</b></button>
         ${cats.map(c => {
@@ -4644,7 +4765,13 @@ function paintCmp(page) {
     b.textContent = t;
     b.title = k === "mom" ? "与上一等长区间 / 上一个自然月比"
       : k === "yoy" ? "与去年同期比" : "自选任意历史区间对比";
-    b.onclick = () => { c.mode = k; saveState(page); renderPage(page); };
+    b.onclick = () => {
+      c.mode = k;
+      /* 切到自定义时把「输入框里已经显示的默认日期」直接落成实际对比期：
+         否则框里明明填着 2025/11/01~2025/11/29，却提示「请先选对比起止日期」、数值一动不动 */
+      if (k === "custom" && (!c.from || !c.to)) { c.from = shiftYear(st.from); c.to = shiftYear(st.to); }
+      saveState(page); renderPage(page);
+    };
     ctl.appendChild(b);
   });
   const mkDate = (val, set) => {
