@@ -1871,38 +1871,37 @@ function renderAchieve() {
     })),
     { def: ACH_KPI_DEF, cmpTag: cmpTagA });
 
-  /* 指标表（表内筛选：达成状态 / 关键词 / 表头排序） */
+  /* 指标表（表内筛选：达成状态 / 关键词 / 表头排序）
+     对比列跟随顶部「对比」基准（环比 / 同比 / 自定义），与 KPI 徽章、渠道页同一套口径：
+     切对比基准或改自定义日期后整表重算，不再写死「上期 + 去年同期」两组列。 */
   const yFrom = shiftYear(st.from), yTo = shiftYear(st.to);
+  const cmpBaseTxt = cmpBaseA ? `${cmpBaseA.a.slice(2)}~${cmpBaseA.b.slice(2)}` : "";
+  const cmpColVal = cmpA.mode === "yoy" ? "去年同期" : cmpA.mode === "custom" ? "对比期数值" : "上期数值";
+  const cmpColChg = cmpA.mode === "yoy" ? "同比幅度" : cmpA.mode === "custom" ? "对比幅度" : "环比幅度";
   const mrows = ACH_METRICS.map(m => {
     const miss = histOnly && HZ_MISS.has(m.k);
     const dCur = histOnly ? uvD : null;
-    const dMom = (mom && momInHist) ? uvDedupOf(mFrom, mTo) : null;
-    const dYoy = (yoy && yoyInHist) ? uvDedupOf(yFrom, yTo) : null;
     const v = miss ? null : achVal(m, cur, rc, dCur), t = tgtPartial ? null : getTgt(m, cur);
-    /* 对比期无数据时必须给 null，不能退回本期值——否则「去年同期」会显示成和本期一样的假数 */
-    let pv = (mom && !miss && !crossMom(m.k)) ? achVal(m, mom, rm, dMom) : null;
-    let yv = (yoy && !miss && !crossYoy(m.k)) ? achVal(m, yoy, ry, dYoy) : null;
-    let pvDedup = false, yvDedup = false;
-    /* UV 跨到 2024：对比期只有月报去重值，本期也必须换成去重值，否则是拿人次比人数 */
-    if (m.k === "UV" && !miss && uvD) {
-      if (dMom) { pv = dMom.uv; pvDedup = true; }
-      if (dYoy) { yv = dYoy.uv; yvDedup = true; }
+    /* 对比期无数据时必须给 null，不能退回本期值——否则对比列会显示成和本期一样的假数 */
+    let bv = null, bvDedup = false;
+    if (cmpBaseA && !miss && !(HZ_CMP.has(m.k) && histOnly !== cmpBaseHistA)) {
+      if (m.k === "UV" && cmpBaseHistA && cmpDedupA) { bv = cmpDedupA.uv; bvDedup = true; }
+      else bv = achVal(m, cmpBaseA.o, cmpRatesA, cmpBaseHistA ? cmpDedupA : null);
     }
     const rate = (v != null && t) ? v / t : null;
-    return { m, v, t, pv, yv, rate, pvDedup, yvDedup, du: (m.k === "UV" && !miss) ? uvD : null,
-      mo: (mom && v != null) ? pctChange(pvDedup ? uvD.uv : v, pv) : null,
-      yo: (yoy && v != null) ? pctChange(yvDedup ? uvD.uv : v, yv) : null,
+    const cv = (m.k === "UV" && cmpBaseHistA && uvD) ? uvD.uv : v;
+    return { m, v, t, bv, rate, bvDedup, du: (m.k === "UV" && !miss) ? uvD : null,
+      cmp: (cmpBaseA && !miss && cv != null && bv != null) ? pctChange(cv, bv) : null,
       miss, state: miss ? "无数据" : (rate == null ? "无目标" : (rate >= 1 ? "达标" : "未达成")) };
   });
-  const SORT_ACH = { v: r => r.v, rate: r => r.rate, mo: r => r.mo, yo: r => r.yo };
+  /* mo / yo 为旧排序键别名：老 localStorage 里存的 sort 还可能是它们，映射到 cmp 不报错 */
+  const SORT_ACH = { v: r => r.v, rate: r => r.rate, cmp: r => r.cmp, mo: r => r.cmp, yo: r => r.cmp };
   const paintAch = () => {
     const view = tfOrder(tAch, tfFilter(tAch, DIM_ACH, mrows, r => r.m.label), "", SORT_ACH);
     const head = `<thead><tr><th>指标</th>`
       + tfTh(tAch, "v", "实际") + tfTh(tAch, "", "目标") + tfTh(tAch, "rate", "达成率")
-      + tfTh(tAch, "", "上期数值", mom ? mFrom.slice(2) + "~" + mTo.slice(2) : "")
-      + tfTh(tAch, "mo", "环比幅度")
-      + tfTh(tAch, "", "去年同期", yoy ? yFrom.slice(2) + "~" + yTo.slice(2) : "")
-      + tfTh(tAch, "yo", "同比幅度") + `</tr></thead>`;
+      + tfTh(tAch, "", cmpColVal, cmpBaseTxt)
+      + tfTh(tAch, "cmp", cmpColChg) + `</tr></thead>`;
     const body = view.map(r => {
       const m = r.m, rate = r.rate;
       const cls = x => x == null ? "" : (x > 0 ? "up" : "down");
@@ -1924,31 +1923,28 @@ function renderAchieve() {
           ? `${fmtInt(r.du.uv)}<br><span class="cell-sub">月报去重值</span>`
           : `${fmtInt(r.du.uv)}<br><span class="cell-sub">日累加 ${fmtInt(r.v)} 人次</span>`)
         : (r.v == null ? "—" : m.fmt(r.v));
-      /* UV 行的实际列是「去重人数」，但环比/同比一律按日累加算——把算式直接写在格子下方，
+      /* UV 行的实际列是「去重人数」，但对比幅度一律按日累加算——把算式直接写在格子下方，
          避免读者拿 189万 去除 212万 得出假降幅 */
       const w = x => x == null ? "—" : fmtInt(x);
       /* 算式小字要跟着实际用的口径走：跨到 2024 时用的是去重人数，写日累加就是错的 */
-      const wv = r.pvDedup && r.du ? r.du.uv : r.v;
-      const moCell = (r.du && r.pv != null)
-        ? `${sign(r.mo)}<br><span class="cell-sub">${w(wv)}→${w(r.pv)}</span>` : sign(r.mo);
-      const yoCell = (r.du && r.yv != null)
-        ? `${sign(r.yo)}<br><span class="cell-sub">${w(r.yvDedup && r.du ? r.du.uv : r.v)}→${w(r.yv)}</span>` : sign(r.yo);
+      const wv = r.bvDedup && r.du ? r.du.uv : r.v;
+      const cmpCell = (r.du && r.bv != null)
+        ? `${sign(r.cmp)}<br><span class="cell-sub">${w(wv)}→${w(r.bv)}</span>` : sign(r.cmp);
       return `<tr>
       <td>${m.label}${dirTag}${uvTag}${derTag}${hzTag}</td>
       <td class="num">${actCell}</td>
       <td class="num">${r.t != null ? m.fmt(r.t) : "—"}</td>
       <td class="num ${rateCls}">${rate == null ? "—" : (rate * 100).toFixed(1) + "%"}${r.du ? `<br><span class="cell-sub">${uvBase}</span>` : ""}${(m.k === "UV" && rate != null && buyRate != null && crRate != null) ? `<br><span class="cell-sub">＝ 买家 ${pctTxt(buyRate)} ÷ CR ${pctTxt(crRate)}</span>` : ""}</td>
-      <td class="num">${r.pv != null ? m.fmt(r.pv) : "—"}${r.du ? `<br><span class="cell-sub">${r.pvDedup ? "去重口径" : uvBase}</span>` : ""}</td>
-      <td class="num ${cls(r.mo)}">${moCell}</td>
-      <td class="num">${r.yv != null ? m.fmt(r.yv) : "—"}${r.du ? `<br><span class="cell-sub">${r.yvDedup ? "去重口径" : uvBase}</span>` : ""}</td>
-      <td class="num ${cls(r.yo)}">${yoCell}</td>
+      <td class="num">${r.bv != null ? m.fmt(r.bv) : "—"}${r.du ? `<br><span class="cell-sub">${r.bvDedup ? "去重口径" : uvBase}</span>` : ""}</td>
+      <td class="num ${cls(r.cmp)}">${cmpCell}</td>
     </tr>`;
     }).join("");
     $("#tbl-achieve").innerHTML = head + `<tbody>${view.length ? body
-      : `<tr><td colspan="8" class="tempty">没有符合条件的指标</td></tr>`}</tbody>`;
+      : `<tr><td colspan="6" class="tempty">没有符合条件的指标</td></tr>`}</tbody>`;
     tfNote("#ach-hint", tfOn(tAch)
       ? `筛选后 <b>${view.length}</b> / ${mrows.length} 项指标`
-      : "整个区间的汇总，不随「按日 / 按周 / 按月」变（要看分期请见下方「分期明细」）");
+      : "整个区间的汇总，不随「按日 / 按周 / 按月」变（要看分期请见下方「分期明细」）"
+        + `　·　对比列跟随顶部「对比基准 ${cmpNameA}${cmpBaseA ? ` · ${cmpBaseTxt}` : "（未选定）"}」`);
   };
   const DIM_ACH = [{ key: "state", label: "达成状态", options: ["未达成", "达标", "无目标", "无数据"], get: r => r.state }];
   const tAch = tfBar({ host: "#tb-achieve", page: "achieve", ns: "metrics", tableSel: "#tbl-achieve",
