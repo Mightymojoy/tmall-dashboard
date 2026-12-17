@@ -421,6 +421,8 @@
   .cmp-bar .cmp-b:hover{border-color:#d8d2c4}
   .cmp-bar .cmp-b.on{background:var(--gold-bg);border-color:#e2d7bd;color:var(--gold-2);font-weight:500}
   .cmp-bar .cmp-h{margin-left:auto;color:var(--faint);font-size:11px}
+  .cmp-bar .cmp-tag{border:1px solid var(--line);background:#fff;color:var(--faint);font-size:11px;padding:3px 9px;border-radius:5px;white-space:nowrap}
+  .cmp-bar .cmp-tag.on{border-color:#e2d7bd;background:var(--gold-bg);color:var(--gold-2);font-weight:500}
   /* 链接明细的「产品」分类汇总列：只在本组第一行显示产品名与小计 */
   .pcell b{font-weight:500;color:var(--ink-2);display:block}
   .pcell em{font-style:normal;font-size:10px;color:var(--faint);display:block;margin-top:2px;letter-spacing:0}
@@ -1662,7 +1664,8 @@ const ACH_METRICS = [
 function renderAchieve() {
   const st = S.achieve;
   buildFilters("achieve", { grain: true });
-  const { cur, mom, yoy, mFrom, mTo } = periodCompare("achieve");
+  const pcA = periodCompare("achieve");
+  const { cur, mom, yoy, mFrom, mTo } = pcA;
   const rc = ratios(cur), rm = mom ? ratios(mom) : null, ry = yoy ? ratios(yoy) : null;
 
   const getVal = (m, a, r) => m.ratio ? (a[m.ratio[0]] && a[m.ratio[1]] ? a[m.ratio[0]] / a[m.ratio[1]] : null)
@@ -1727,6 +1730,20 @@ function renderAchieve() {
   const crossMom = k => HZ_CMP.has(k) && (histOnly !== momInHist);
   const crossYoy = k => HZ_CMP.has(k) && (histOnly !== yoyInHist);
 
+  /* 对比基准：顶部「对比」（环比 / 同比 / 自定义）统一驱动 KPI 徽章 + 指标表对比口径，
+     与「二级渠道流量」页一致——不再把环比 / 同比写死在卡片上。 */
+  const cmpA = cmpState("achieve");
+  const cmpBaseA = cmpBaseOf("achieve", pcA);
+  const cmpNameA = cmpA.mode === "yoy" ? "同比" : cmpA.mode === "custom" ? "自定义" : "环比";
+  const cmpShortA = cmpA.mode === "yoy" ? "同比" : cmpA.mode === "custom" ? "对比" : "环比";
+  const cmpTipA = cmpBaseA ? `对比期 ${cmpBaseA.lab} ${cmpBaseA.a} ~ ${cmpBaseA.b}`
+    : (cmpA.mode === "custom" ? "请先选对比起止日期" : "对比期超出数据范围");
+  const cmpTagA = `<span class="kh-cmp" title="KPI 徽章与对比列统一按此对比期计算：${cmpBaseA ? `${cmpBaseA.a} ~ ${cmpBaseA.b}` : cmpTipA}">对比基准 <b>${cmpNameA}</b>`
+    + `${cmpBaseA ? ` · ${cmpBaseA.a.slice(2)} ~ ${cmpBaseA.b.slice(2)}` : ""}</span>`;
+  const cmpBaseHistA = cmpBaseA ? inHistZone(cmpBaseA.a, cmpBaseA.b) : false;
+  const cmpDedupA = (cmpBaseA && cmpBaseHistA) ? uvDedupOf(cmpBaseA.a, cmpBaseA.b) : null;
+  const cmpRatesA = cmpBaseA ? ratios(cmpBaseA.o) : null;
+
   /* UV 目标是派生值：目标表里 UV目标 = 支付买家数目标 ÷ CR目标。
      于是 UV 达成率 ≡ 买家达成率 ÷ CR 达成率，这是恒等式，逐月实测全对：
        2026-06  84.9% ÷ 61.3% = 138.4%      2026-11  121.2% ÷ 117.8% = 102.9%
@@ -1762,11 +1779,15 @@ function renderAchieve() {
       if (dYoy) yv = dYoy.uv;
     }
     const rate = (v != null && t) ? v / t : null;
-    /* 分子也要跟着换：对比期是 2024（去重）时，本期必须用去重值，才能人数比人数 */
-    const moCur = (k === "UV" && momInHist && uvD) ? uvD.uv : v;
-    const yoCur = (k === "UV" && yoyInHist && uvD) ? uvD.uv : v;
-    const mo = (mom && v != null) ? pctChange(moCur, pv) : null;
-    const yo = (yoy && v != null) ? pctChange(yoCur, yv) : null;
+    /* 对比幅度：跟随顶部「对比」基准（环比 / 同比 / 自定义），与渠道页 KPI 徽章同一套口径。
+       对比期落在 2024（月报去重）时，本期也换成去重值，跨口径边界时不给幅度。 */
+    let bv = null;
+    if (cmpBaseA && !miss && !(HZ_CMP.has(k) && histOnly !== cmpBaseHistA)) {
+      bv = (k === "UV" && cmpBaseHistA && cmpDedupA) ? cmpDedupA.uv
+        : achVal(m, cmpBaseA.o, cmpRatesA, cmpBaseHistA ? cmpDedupA : null);
+    }
+    const cv = (k === "UV" && cmpBaseHistA && uvD) ? uvD.uv : v;
+    const cd = (cmpBaseA && cv != null) ? pctChange(cv, bv) : null;
     const bad = rate != null && ((m.dir > 0 && rate < 0.9) || (m.dir < 0 && rate > 1.1));
     const arrow = x => x == null ? "" : (x > 0 ? "up" : "down");
     /* UV 特判：有生意参谋真值时才换主数字，达成率/环比/同比一律走日累加（与目标同口径） */
@@ -1814,9 +1835,8 @@ function renderAchieve() {
         ${t != null
           ? `<span class="k-tgt">目标 <b>${m.fmt(t)}</b>${rateBadge}</span>`
           : `<span class="k-tgt"><em class="k-notgt">未设目标</em></span>`}
-        <span class="k-cmp">
-          <span class="${arrow(mo)}"${du && pv != null ? (momInHist ? ` title="按去重人数口径：${fmtInt(uvD.uv)} → ${fmtInt(pv)}"` : ` title="按日累加口径：${fmtInt(v)} → ${fmtInt(pv)}"`) : ""}>环比 ${mo == null ? "—" : (mo > 0 ? "+" : "") + (mo * 100).toFixed(1) + "%"}</span>
-          <span class="${arrow(yo)}"${du && yv != null ? (yoyInHist ? ` title="按去重人数口径：${fmtInt(uvD.uv)} → ${fmtInt(yv)}"` : ` title="按日累加口径：${fmtInt(v)} → ${fmtInt(yv)}"`) : ""}>同比 ${yo == null ? "—" : (yo > 0 ? "+" : "") + (yo * 100).toFixed(1) + "%"}</span>
+        <span class="k-cmp" title="${cmpTipA}">
+          <span class="${arrow(cd)}">${cmpShortA} ${cd == null ? "—" : (cd > 0 ? "+" : "") + (cd * 100).toFixed(1) + "%"}</span>
         </span>
       </div>
     </div>`;
@@ -1849,7 +1869,7 @@ function renderAchieve() {
       k: k, cat: ACH_KPI_CAT[k] || "trade", label: k, short: ACH_KPI_SHORT[k],
       html: renderKpi(k)
     })),
-    { def: ACH_KPI_DEF });
+    { def: ACH_KPI_DEF, cmpTag: cmpTagA });
 
   /* 指标表（表内筛选：达成状态 / 关键词 / 表头排序） */
   const yFrom = shiftYear(st.from), yTo = shiftYear(st.to);
@@ -3509,32 +3529,67 @@ function renderProduct() {
   const adv = rows.filter(r => r.ship > 0).sort((a, b) => b.ship - a.ship);
   const top10 = adv.slice(0, 10).reduce((a, r) => a + r.ship, 0);
 
+  /* 对比基准：顶部「对比」（环比 / 同比 / 自定义）统一驱动本页 KPI 徽章 + 透视列对比列，
+     与「二级渠道流量」页同一套逻辑，不再各自写死环比 / 同比。 */
+  const pcP = periodCompare(KEY);
+  const cmpP = cmpState(KEY);
+  const cmpBaseP = cmpBaseOf(KEY, pcP);
+  const cmpNameP = cmpP.mode === "yoy" ? "同比" : cmpP.mode === "custom" ? "自定义" : "环比";
+  const cmpShortP = cmpP.mode === "yoy" ? "同比" : cmpP.mode === "custom" ? "对比" : "环比";
+  const cmpTipP = cmpBaseP ? `对比期 ${cmpBaseP.lab} ${cmpBaseP.a} ~ ${cmpBaseP.b}`
+    : (cmpP.mode === "custom" ? "请先选对比起止日期" : "对比期超出数据范围");
+  const cmpTagP = `<span class="kh-cmp" title="KPI 徽章与表内对比列统一按此对比期计算：${cmpBaseP ? `${cmpBaseP.a} ~ ${cmpBaseP.b}` : cmpTipP}">对比基准 <b>${cmpNameP}</b>`
+    + `${cmpBaseP ? ` · ${cmpBaseP.a.slice(2)} ~ ${cmpBaseP.b.slice(2)}` : ""}</span>`;
+  let bShip = null, bTop10 = null, bUV = null, bAOV = null, bCR = null, bSpend = null;
+  if (cmpBaseP) {
+    const rowsB = skuRows(skuAgg(cmpBaseP.a, cmpBaseP.b, true));
+    const TB = sumRows(rowsB);
+    bShip = TB.gmv - TB.only;
+    const advB = rowsB.filter(r => r.ship > 0).sort((a, b) => b.ship - a.ship);
+    bTop10 = pctOf(advB.slice(0, 10).reduce((a, r) => a + r.ship, 0), bShip);
+    bUV = TB.uv;
+    bAOV = TB.buyers ? TB.gmv / TB.buyers : null;
+    bCR = (TB.buyers && TB.uv) ? (bShip * TB.buyers) / (TB.gmv * TB.uv) : null;
+    bSpend = covOk("ad", cmpBaseP.a, cmpBaseP.b) ? TB.spend : null;
+  }
+  const cmpBadgeP = (v, b) => yoyCell(v, b, cmpTipP);
+  const curShip = ship, curTop10 = pctOf(top10, ship), curUV = T.uv;
+  const curAOV = T.buyers ? T.gmv / T.buyers : null;
+  const curCR = (T.buyers && T.uv) ? (ship * T.buyers) / (T.gmv * T.uv) : null;
+  const curSpend = adOK ? T.spend : null;
+
   /* KPI：按六类归档（交易 / 流量 / 转化 / 投放），可自定义勾选 */
   kpiSection("product", "kpi-product", [
     { k: "发货金额", cat: "trade", label: "发货金额", short: "发货金额",
       html: kpiCard("发货金额", fmtMoney(ship),
-        `GMV ${fmtMoney(T.gmv)}${refOK ? `　退款率 ${fmtRate(pctOf(T.only + T.ret, T.gmv))}` : ""}`) },
+        `GMV ${fmtMoney(T.gmv)}${refOK ? `　退款率 ${fmtRate(pctOf(T.only + T.ret, T.gmv))}` : ""}`,
+        cmpBadgeP(curShip, bShip)) },
     { k: "TOP10", cat: "trade", label: "TOP10 链接集中度", short: "TOP10 集中度",
-      html: kpiCard("TOP10 链接集中度", fmtRate(pctOf(top10, ship)), `前 10 条合计 ${fmtMoney(top10)}　有发货 ${fmtInt(adv.length)} 条`) },
+      html: kpiCard("TOP10 链接集中度", fmtRate(curTop10), `前 10 条合计 ${fmtMoney(top10)}　有发货 ${fmtInt(adv.length)} 条`,
+        cmpBadgeP(curTop10, bTop10)) },
     /* 「详情页访客」原只写「详情页转化率 X%」，看不出这个数是什么维度。
        它其实是「本次筛选到的 SKU 访客数逐条累加」，不是全店去重 UV——
        同一人看了两个商品会被计两次，而达播/赠品商品根本不在这批里，所以它比全店 UV 小是正常的。 */
     { k: "详情页访客", cat: "flow", label: "详情页访客", short: "详情页访客",
       html: kpiCard("详情页访客", uvTxt(T),
         uvNul(T) ? "2024 月报无商品粒度访客数"
-          : `${fmtRate(pctOf(T.buyers, T.uv))} 详情页转化　仅本次筛选商品累加，同一人看多个商品会计多次`) },
+          : `${fmtRate(pctOf(T.buyers, T.uv))} 详情页转化　仅本次筛选商品累加，同一人看多个商品会计多次`,
+        cmpBadgeP(curUV, bUV)) },
     { k: "客单价", cat: "conv", label: "客单价", short: "客单价",
-      html: kpiCard("客单价", T.buyers ? "¥" + Math.round(T.gmv / T.buyers).toLocaleString("zh-CN") : "—", `支付买家 ${fmtInt(T.buyers)}`) },
+      html: kpiCard("客单价", curAOV ? "¥" + Math.round(curAOV).toLocaleString("zh-CN") : "—", `支付买家 ${fmtInt(T.buyers)}`,
+        cmpBadgeP(curAOV, bAOV)) },
     /* 发货CR = 发货金额 ÷ 客单价 ÷ UV（批注第 9 条）。UV 同上一张卡，是筛选商品的访客累加 */
     { k: "发货CR", cat: "conv", label: "发货CR", short: "发货CR",
-      html: kpiCard("发货CR", T.buyers && T.uv ? fmtRate((ship * T.buyers) / (T.gmv * T.uv)) : "—",
-        (T.buyers && T.uv) ? `发货金额 ÷ 客单价 ÷ UV　比 CR 更严：已扣掉退款` : "缺客单价或访客数，算不出") },
+      html: kpiCard("发货CR", curCR ? fmtRate(curCR) : "—",
+        (T.buyers && T.uv) ? `发货金额 ÷ 客单价 ÷ UV　比 CR 更严：已扣掉退款` : "缺客单价或访客数，算不出",
+        cmpBadgeP(curCR, bCR)) },
     { k: "投放金额", cat: "ad", label: "投放金额", short: "投放金额",
       html: kpiCard("投放金额", adOK ? fmtMoney(T.spend) : "—",
         adOK ? (refOK ? `占 GSV ${fmtRate(pctOf(T.spend, T.gmv - T.only - T.ret))}`
                        : "占 GSV —（本区间缺退款明细）")
-             : `投放源始于 ${covFrom("ad")}，本区间无投放数据`) }
-  ]);
+             : `投放源始于 ${covFrom("ad")}，本区间无投放数据`,
+        cmpBadgeP(curSpend, bSpend)) }
+  ], { cmpTag: cmpTagP });
 
   /* 产品线 / 大类分组
      空产品线（整段零成交 / 零投放 / 零退款，只剩几个访客）不进图也不进表：
@@ -3657,14 +3712,16 @@ function renderProduct() {
     return m;
   };
   const yFrom = shiftYear(st.from), yTo = shiftYear(st.to);
-  const momMap = aggMapOf(pc.mFrom, pc.mTo), yoyMap = aggMapOf(yFrom, yTo);
-  /* 空链接不渲染：本期、上期、同比基期都没有成交/投放/退款的行（只有几个 UV），
+  /* 表内对比列统一跟随顶部「对比」（环比 / 同比 / 自定义），不再在本表单独切方向。
+     对比基准由 cmpBaseP 给出（与上面 KPI 徽章同一个窗口），无有效基准时不渲染对比列。 */
+  const baseMap = cmpBaseP ? aggMapOf(cmpBaseP.a, cmpBaseP.b) : null;
+  const hasCmp = !!baseMap;
+  const cmpPer = cmpBaseP ? `${cmpBaseP.a.slice(2)}~${cmpBaseP.b.slice(2)}` : "";
+  /* 空链接不渲染：本期、对比基期都没有成交/投放/退款的行（只有几个 UV），
      留着只是一排 0 + 一排「—」。基期有数的空行必须留 —— 「这条链接归零了」本身是结论。 */
   const baseHas = (mp, o) => { const b = mp && mp.get(o.k); return !!b && !isEmptyAgg(b); };
-  const linkArr = linkAll.filter(o => !isEmptyAgg(o) || baseHas(momMap, o) || baseHas(yoyMap, o));
+  const linkArr = linkAll.filter(o => !isEmptyAgg(o) || baseHas(baseMap, o));
   const hidLink = linkAll.length - linkArr.length;
-  const hasMom = !!momMap, hasYoy = !!yoyMap;
-  /* 环比 / 同比可比的字段。CR 与客单价是比率，比的是相对变化，不能直接相减 */
   const CMP_F = [
     { k: "ship", t: "发货金额" },
     { k: "uv", t: "UV" },
@@ -3683,12 +3740,8 @@ function renderProduct() {
   };
   /* 表格长度靠这里控制：默认只看发货金额，要更多字段再勾 */
   if (!Array.isArray(st.linkCmp) || !st.linkCmp.length) st.linkCmp = ["ship"];
-  if (st.linkShowMom == null) st.linkShowMom = true;
-  if (st.linkShowYoy == null) st.linkShowYoy = true;
   const cmpPick = CMP_F.filter(f => st.linkCmp.includes(f.k));
   const cmpPickSet = new Set(cmpPick.map(f => f.k));
-  const showMom = hasMom && st.linkShowMom;
-  const showYoy = hasYoy && st.linkShowYoy;
   /* 排序跟随第一个选中的字段，避免「切了字段但排序还按发货金额」的错位感 */
   const cmpFirst = cmpPick[0] ? cmpPick[0].k : "ship";
   const chgOf = (o, base, fk) => {
@@ -3706,8 +3759,7 @@ function renderProduct() {
     ship: o => o.ship, spend: o => o.spend, uv: o => o.uv, gmv: o => o.gmv,
     sref: o => (o.ship ? o.ret / o.ship : null),      // 发货退款率
     gsv: o => o.gmv - o.only - o.ret,                 // GSV 金额
-    mom: o => hasMom ? chgOf(o, momMap.get(o.k), cmpFirst) : null,
-    yoy: o => hasYoy ? chgOf(o, yoyMap.get(o.k), cmpFirst) : null
+    cmp: o => hasCmp ? chgOf(o, baseMap.get(o.k), cmpFirst) : null
   };
 
   /* 小计行要用的字段一次加完；uvMiss / n 一起带过来，uvNul 才判得对（否则缺 UV 会渲染成 0） */
@@ -3750,18 +3802,16 @@ function renderProduct() {
       o => o.k.replace(/ \|\|\| /g, " ")), "ship", SORT_LINK);
     const shown = tLink.size > 0 ? view.slice(0, tLink.size) : view;
     const base = foldRows(view);
-    const perMom = `${pc.mFrom.slice(2)}~${pc.mTo.slice(2)}`;
-    const perYoy = `${yFrom.slice(2)}~${yTo.slice(2)}`;
-    const nCmp = cmpPick.length * ((showMom ? 1 : 0) + (showYoy ? 1 : 0));
+    const compareLabel = hasCmp ? cmpShortP : "";
+    const nCmp = hasCmp ? cmpPick.length : 0;
     const cols = 2 + COLS.length + nCmp;
 
-    const cellsOf = (o, momObj, yoyObj) => {
+    const cellsOf = (o, bObj) => {
       let s = "";
       COLS.forEach(c => {
         s += `<td class="num">${c.v(o, base)}</td>`;
-        if (!c.cmp || !cmpPickSet.has(c.cmp)) return;
-        if (showMom) s += `<td class="num">${yoyCell(cmpVal(o, c.cmp), cmpVal(momObj, c.cmp) || 0)}</td>`;
-        if (showYoy) s += `<td class="num">${yoyCell(cmpVal(o, c.cmp), cmpVal(yoyObj, c.cmp) || 0)}</td>`;
+        if (!c.cmp || !cmpPickSet.has(c.cmp) || !hasCmp) return;
+        s += `<td class="num">${yoyCell(cmpVal(o, c.cmp), cmpVal(bObj, c.cmp) || 0)}</td>`;
       });
       return s;
     };
@@ -3769,9 +3819,8 @@ function renderProduct() {
     let head = `<thead><tr><th>产品</th><th class="tl">透视列</th>`;
     COLS.forEach(c => {
       head += tfTh(tLink, c.sort || "", c.t, c.sub || "");
-      if (c.cmp && cmpPickSet.has(c.cmp)) {
-        if (showMom) head += tfTh(tLink, c.cmp === cmpFirst ? "mom" : "", `${c.t}环比`, c.cmp === cmpFirst ? perMom : "");
-        if (showYoy) head += tfTh(tLink, c.cmp === cmpFirst ? "yoy" : "", `${c.t}同比`, c.cmp === cmpFirst ? perYoy : "");
+      if (c.cmp && cmpPickSet.has(c.cmp) && hasCmp) {
+        head += tfTh(tLink, c.cmp === cmpFirst ? "cmp" : "", `${c.t}${compareLabel}`, c.cmp === cmpFirst ? cmpPer : "");
       }
     });
     head += `</tr></thead>`;
@@ -3782,7 +3831,7 @@ function renderProduct() {
       shown.forEach(o => {
         const [c0, p0, n0] = o.k.split(" ||| ");
         body += `<tr><td>${p0}<span class="cell-sub">${c0}</span></td><td>${n0}</td>`
-          + cellsOf(o, momMap.get(o.k), yoyMap.get(o.k)) + `</tr>`;
+          + cellsOf(o, baseMap && baseMap.get(o.k)) + `</tr>`;
       });
     } else {
       /* 大类 → 产品线 → 链接；两级顺序都按发货额降序，和上面条形图的读法一致 */
@@ -3811,37 +3860,38 @@ function renderProduct() {
               ? `<td class="pcell"><b>${g.p0}</b><em>${g.list.length} 条 · 占发货 ${fmtRate0(pctOf(g.sum.ship, base.ship))}</em></td>`
               : `<td class="pcell"></td>`;
             body += `<tr>${pcell}<td class="tl">${n0}</td>`
-              + cellsOf(o, momMap.get(o.k), yoyMap.get(o.k)) + `</tr>`;
+              + cellsOf(o, baseMap && baseMap.get(o.k)) + `</tr>`;
           });
           body += `<tr class="sub"><td class="sum-k"><b>${g.p0} 汇总</b><em>${g.list.length} 条透视列</em></td><td></td>`
-            + cellsOf(g.sum, foldMap(momMap, g.list), foldMap(yoyMap, g.list)) + `</tr>`;
+            + cellsOf(g.sum, foldMap(baseMap, g.list)) + `</tr>`;
         });
         body += `<tr class="sub sub-cat"><td class="sum-k"><b>${cat.c0} 汇总</b><em>${prodList.length} 条产品线 · ${cat.all.length} 条透视列</em></td><td></td>`
-          + cellsOf(cat.sum, foldMap(momMap, cat.all), foldMap(yoyMap, cat.all)) + `</tr>`;
+          + cellsOf(cat.sum, foldMap(baseMap, cat.all)) + `</tr>`;
       });
     }
     const more = (tLink.size > 0 && view.length > tLink.size)
       ? `<tr><td colspan="${cols}" class="tmore">已显示前 ${tLink.size} 行，共 ${view.length} 条符合条件（占比分母为筛选后全量，各级汇总只统计已显示的行）</td></tr>` : "";
     /* 各级汇总走「所见即所得」：只算当前显示出来的行，否则 30 行表配一个 78 行的合计会被误读 */
     const totRow = `<tr class="total"><td>合计<span class="dim" style="margin-left:6px">${shown.length} 条透视列</span></td><td></td>`
-      + cellsOf(foldRows(shown), foldMap(momMap, shown), foldMap(yoyMap, shown)) + `</tr>`;
+      + cellsOf(foldRows(shown), foldMap(baseMap, shown)) + `</tr>`;
     $("#tbl-pd-link").innerHTML = head + `<tbody>${shown.length ? body + more + totRow
       : `<tr><td colspan="${cols}" class="tempty">没有符合条件的透视列</td></tr>`}</tbody>`;
     const cmpTxt = cmpPick.map(f => f.t).join("、");
     /* 隐藏行数要写出来，否则「66 条怎么只剩 58 条」会变成对不上账的疑问 */
     const hidTxt = hidLink ? `　·　另有 ${hidLink} 条区间内零数据的透视列已隐藏` : "";
+    const cmpNote = hasCmp ? `对比字段：${cmpTxt}（${cmpShortP} ${cmpPer}，跟随顶部对比）` : `对比字段：${cmpTxt}（${cmpTipP}）`;
     tfNote("#pd-link-hint", (tfOn(tLink)
       ? `筛选后 <b>${shown.length}</b> / ${linkArr.length} 条透视列，占比与汇总按当前视图重算`
       : `大类 → 产品线 → 透视列，按发货金额降序，最多 ${tLink.size > 0 ? tLink.size : "全部"} 行`
-        + `；同环比字段：${cmpTxt}`) + hidTxt + gmvNote);
+        + `；${cmpNote}`) + hidTxt + gmvNote);
 
-    /* 导出图片：按「当前筛选 + 当前同环比字段」整表出图（含被折叠的部分），2 倍图放大不糊 */
+    /* 导出图片：按「当前筛选 + 当前对比字段」整表出图（含被折叠的部分），2 倍图放大不糊 */
     const pngBtn = $("#pd-link-png");
     if (pngBtn) {
       pngBtn.disabled = !shown.length;
       pngBtn.onclick = () => exportTablePng($("#tbl-pd-link"), {
         title: "透视列明细", page: KEY, file: "透视列明细",
-        sub: `${st.from} ~ ${st.to}　·　${shown.length} 条透视列　·　同环比：${cmpTxt}`
+        sub: `${st.from} ~ ${st.to}　·　${shown.length} 条透视列　·　${cmpNote}`
           + `　·　大类 ${dimName(st.dims.cats, "cats")}　产品线 ${dimName(st.dims.prods, "prods")}`
       });
     }
@@ -3862,14 +3912,14 @@ function renderProduct() {
       hd.parentNode.insertBefore(bar, hd.nextSibling);
     }
     bar.innerHTML =
-      `<span class="cmp-l">环同比字段</span>`
+      `<span class="cmp-l">对比字段</span>`
       + CMP_F.map(f => `<button type="button" class="cmp-b${st.linkCmp.includes(f.k) ? " on" : ""}" data-f="${f.k}">${f.t}</button>`).join("")
-      + `<span class="cmp-l" style="margin-left:14px">方向</span>`
-      + (hasMom ? `<button type="button" class="cmp-b${st.linkShowMom ? " on" : ""}" data-g="mom">环比</button>` : "")
-      + (hasYoy ? `<button type="button" class="cmp-b${st.linkShowYoy ? " on" : ""}" data-g="yoy">同比</button>` : "")
+      + `<span class="cmp-l" style="margin-left:14px">对比</span>`
+      + `<span class="cmp-tag${hasCmp ? " on" : ""}" title="跟随顶部「对比」基准切换（环比 / 同比 / 自定义）：${cmpBaseP ? cmpBaseP.lab + " " + cmpBaseP.a + " ~ " + cmpBaseP.b : cmpTipP}">`
+      + (hasCmp ? `${cmpNameP} · ${cmpBaseP.a} ~ ${cmpBaseP.b}` : cmpTipP) + `</span>`
       + `<span class="cmp-l" style="margin-left:14px">汇总</span>`
       + `<button type="button" class="cmp-b${st.linkGrp !== false ? " on" : ""}" data-g2="grp">按产品分组</button>`
-      + `<span class="cmp-h">${cmpPick.length} 个字段 × ${(showMom ? 1 : 0) + (showYoy ? 1 : 0)} 个方向 ＝ ${cmpPick.length * ((showMom ? 1 : 0) + (showYoy ? 1 : 0))} 列</span>`;
+      + `<span class="cmp-h">${cmpPick.length} 个字段 × ${hasCmp ? 1 : 0} 个对比 ＝ ${cmpPick.length * (hasCmp ? 1 : 0)} 列</span>`;
     bar.querySelectorAll("button[data-f]").forEach(b => {
       b.onclick = () => {
         const f = b.dataset.f;
@@ -3877,13 +3927,6 @@ function renderProduct() {
         if (cur.includes(f)) { if (cur.length <= 1) return; cur = cur.filter(x => x !== f); }
         else cur.push(f);
         st.linkCmp = CMP_F.map(x => x.k).filter(x => cur.includes(x));  // 固定顺序
-        saveState(KEY); renderPage(KEY);
-      };
-    });
-    bar.querySelectorAll("button[data-g]").forEach(b => {
-      b.onclick = () => {
-        if (b.dataset.g === "mom") st.linkShowMom = !st.linkShowMom;
-        else st.linkShowYoy = !st.linkShowYoy;
         saveState(KEY); renderPage(KEY);
       };
     });
