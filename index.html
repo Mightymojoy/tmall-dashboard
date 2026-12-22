@@ -309,7 +309,7 @@
      看起来像「数据到这儿就没了」。让它跟着表尾滚，滚到底自然能看到。 */
   .tbl-scroll td:first-child,.tbl-scroll th:first-child{position:sticky;left:0;background:#fff;z-index:1}
   .tbl-scroll thead th:first-child{background:var(--bg-2);z-index:3}
-  .tbl-scroll tbody tr.total td:first-child{background:var(--bg-2);z-index:3}
+  .tbl-scroll tbody tr.total td:first-child{background:#f7f1e2;z-index:3}
   table{border-collapse:collapse;width:100%;font-size:12.5px}
   thead th{
     text-align:right;font-weight:500;color:var(--muted);font-size:11.5px;letter-spacing:.03em;
@@ -324,7 +324,22 @@
   tbody tr:last-child td{border-bottom:0}
   tbody tr:hover td{background:var(--gold-bg)}
   tbody tr.stale td{color:var(--faint);background:repeating-linear-gradient(135deg,#fdfcfa,#fdfcfa 6px,#f8f6f0 6px,#f8f6f0 12px)}
-  tbody tr.total td{font-weight:500;background:var(--bg-2);border-top:1px solid var(--line)}
+  /* 合计行做「独立板块」：淡金底 + 金色上下边 + 左侧金条 + 加粗，和明细行一眼分开 */
+  tbody tr.total td{
+    font-weight:600;color:var(--ink);
+    background:#f7f1e2;
+    border-top:2px solid var(--gold);
+    border-bottom:1px solid #e3d7ba;
+    padding-top:11px;padding-bottom:11px;
+    font-size:13px;
+  }
+  tbody tr.total:hover td{background:#f3ecd9}
+  tbody tr.total td:first-child{color:var(--ink);letter-spacing:.02em}
+  tbody tr.total td:first-child::before{
+    content:"";display:inline-block;width:3px;height:12px;border-radius:1px;
+    background:var(--gold);margin-right:7px;vertical-align:-2px;
+  }
+  tbody tr.total .dim{font-weight:400;color:var(--muted)}
   /* 大类小计行：虚线分隔，一眼看出是「组内合计」而不是又一条产品线 */
   tbody tr.sub td{background:#fbf8f0;font-weight:600;border-top:1px dashed #e6dfcd;border-bottom:1px dashed #ece5d5}
   tbody tr.sub td:first-child{color:var(--ink-2)}
@@ -453,6 +468,27 @@
   .note b{font-weight:500}
   .warn{border-left-color:#d8a89c;background:#fdf7f5}
   .loading{padding:80px 32px;color:var(--muted);text-align:center}
+
+  /* ---------- 单品退款页：大类发货 / 退款率面板 ----------
+     替代原「TOP12 单品」堆叠图：按五类（行李箱 / 包袋 / 达播 / 其他 / 赠品）汇总，
+     条形只画发货金额（各条同一 0 起点、按最大类归一），右侧两列直接给退款率。 */
+  .cref{display:flex;flex-direction:column;padding:2px 0 0;min-height:240px}
+  .cref-hd,.cref-row{display:grid;grid-template-columns:52px minmax(96px,1fr) 84px 92px;gap:10px;align-items:center}
+  .cref-hd{font-size:10px;color:var(--faint);letter-spacing:.05em;padding:0 0 7px;border-bottom:1px solid var(--line)}
+  .cref-hd span:nth-child(n+2){text-align:right}
+  .cref-row{padding:10px 0;border-bottom:1px dashed #f3efe5;font-size:11.5px;color:var(--ink-2)}
+  .cref-row:hover{background:#fdfcf8}
+  .cref-k{color:var(--ink-2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cref-bar{display:flex;align-items:center;gap:8px;min-width:0}
+  .cref-track{flex:1;height:10px;background:#f7f4ec;border-radius:3px;overflow:hidden}
+  .cref-track i{display:block;height:100%;background:linear-gradient(90deg,#d9c69a,#c9a962);border-radius:3px}
+  .cref-amt{flex:0 0 auto;min-width:60px;text-align:right;font-size:11.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+  .cref-r{text-align:right;font-variant-numeric:tabular-nums}
+  .cref-r.only{color:#8a6a3c}
+  .cref-r.ret{color:#4a4741}
+  .cref-row.sum{border-bottom:0;border-top:1px solid var(--line);padding-top:10px;margin-top:2px;color:var(--ink);font-weight:500}
+  .cref-row.sum .cref-k,.cref-row.sum .cref-amt{color:var(--ink);font-weight:500}
+  #kpi-refund-sku{--kpi-w:170px}
 
   .split{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
   @media(max-width:900px){.split{grid-template-columns:1fr}}
@@ -668,7 +704,7 @@
   </div>
   <div class="wrap">
     <div class="sec-hd">
-      <p class="sec-t">分期明细<em id="ach-hint2">跟顶部「按日 / 按周 / 按月」联动，每行一个粒度</em></p>
+      <p class="sec-t">分期明细<em id="ach-hint2">列跟随顶部「选择指标」，行跟「按日 / 按周 / 按月」联动</em></p>
     </div>
     <div class="tblbox tbl-scroll"><table id="tbl-ach-period"></table></div>
   </div>
@@ -678,6 +714,7 @@
 <section class="page" id="page-refund">
   <div class="filters" id="f-refund"></div>
   <div class="wrap">
+    <div class="kpihd" id="kpihd-refund"></div>
     <div class="kpis" id="kpi-refund"></div>
   </div>
   <div class="wrap">
@@ -700,7 +737,7 @@
   </div>
   <div class="wrap">
     <div class="sec-hd">
-      <p class="sec-t">分期明细<em id="rf-hint">仅退款率 = 仅退款金额 ÷ GMV；退货退款率 = 退货退款金额 ÷ GMV（付款维度）</em></p>
+      <p class="sec-t">分期明细<em id="rf-hint">仅退款率 = 仅退款金额 ÷ GMV；退货退款率 = 退货退款金额 ÷ 发货金额</em></p>
       <div class="tbar" id="tb-refund"></div>
     </div>
     <div class="tblbox"><table id="tbl-refund"></table></div>
@@ -758,16 +795,15 @@
 <!-- ============ 单品退款 ============ -->
 <section class="page" id="page-refund-sku">
   <div class="filters" id="f-refund-sku"></div>
-  <div class="wrap"><div class="kpis" id="kpi-refund-sku"></div></div>
+  <div class="wrap"><div class="kpihd" id="kpihd-refund-sku"></div><div class="kpis" id="kpi-refund-sku"></div></div>
   <div class="wrap">
     <div class="split">
       <div class="chart-c">
-        <h4>退款金额 TOP12 单品 <em class="ch-hint">仅退款 + 退货退款</em></h4>
-        <div class="chart-h" style="height:286px"><canvas id="c-rs-top"></canvas></div>
-        <div class="legend" id="lg-rs-top"></div>
+        <h4>大类发货与退款率 <em class="ch-hint">仅退款率 = 仅退款 ÷ GMV；退货退款率 = 退货退款 ÷ 发货金额</em></h4>
+        <div id="rs-cat"></div>
       </div>
       <div class="chart-c">
-        <h4>产品线退款率 <em class="ch-hint">虚线为整体退款率</em></h4>
+        <h4>产品线退货退款率 <em class="ch-hint">退货退款 ÷ 发货金额；虚线为整体退货退款率</em></h4>
         <div class="chart-h" style="height:286px"><canvas id="c-rs-prod"></canvas></div>
         <div class="legend" id="lg-rs-prod"></div>
       </div>
@@ -782,7 +818,7 @@
   </div>
   <div class="wrap">
     <div class="sec-hd">
-      <p class="sec-t">产品线汇总<em id="rs-line-hint">退款率 =（仅退款 + 退货退款）÷ GMV</em></p>
+      <p class="sec-t">产品线汇总<em id="rs-line-hint">发货金额 = GMV − 仅退款　·　退款率 =（仅退款 + 退货退款）÷ GMV　·　退货退款率 = 退货退款 ÷ 发货金额</em></p>
       <div class="tbar" id="tb-rs-line"></div>
     </div>
     <div class="tblbox"><table id="tbl-rs-line"></table></div>
@@ -816,7 +852,7 @@
   </div>
   <div class="wrap">
     <div class="sec-hd">
-      <p class="sec-t">产品线汇总<em id="pd-line-hint">含投放金额与达播占比</em></p>
+      <p class="sec-t">产品线汇总<em id="pd-line-hint">含投放金额与达播占比　·　退货退款率 = 退货退款 ÷ 发货金额</em></p>
       <div class="tbar" id="tb-pd-line"></div>
     </div>
     <div class="tblbox"><table id="tbl-pd-line"></table></div>
@@ -826,11 +862,11 @@
 <!-- ============ 投放效率 ============ -->
 <section class="page" id="page-ad">
   <div class="filters" id="f-ad"></div>
-  <div class="wrap"><div class="kpis" id="kpi-ad"></div></div>
+  <div class="wrap"><div class="kpihd" id="kpihd-ad"></div><div class="kpis" id="kpi-ad"></div></div>
   <div class="wrap">
     <div class="split">
       <div class="chart-c">
-        <h4>花费与广告成交 <em class="ch-hint">柱=金额，线=ROAS</em></h4>
+        <h4>花费与广告成交 <em class="ch-hint">柱=金额，线=ROI（平台归因）</em></h4>
         <div class="chart-h" style="height:270px"><canvas id="c-ad-trend"></canvas></div>
         <div class="legend" id="lg-ad-trend"></div>
       </div>
@@ -843,14 +879,14 @@
   </div>
   <div class="wrap">
     <div class="sec-hd">
-      <p class="sec-t">渠道明细<em id="ad-ch-hint">ROAS = 广告成交金额 ÷ 花费</em></p>
+      <p class="sec-t">渠道明细<em id="ad-ch-hint">ROI = 广告成交金额 ÷ 花费</em></p>
       <div class="tbar" id="tb-ad-ch"></div>
     </div>
     <div class="tblbox"><table id="tbl-ad-ch"></table></div>
   </div>
   <div class="wrap">
     <div class="sec-hd">
-      <p class="sec-t">单品投放排行<em id="ad-sku-hint">按花费降序，最多 20 行；同时给平台归因 ROAS 与全店 ROAS</em></p>
+      <p class="sec-t">单品投放排行<em id="ad-sku-hint">按花费降序，最多 20 行；同时给平台 ROI 与全店 ROI（全店 ROI = GSV ÷ 花费）</em></p>
       <div class="tbar" id="tb-ad-sku"></div>
     </div>
     <div class="tblbox"><table id="tbl-ad-sku"></table></div>
@@ -935,7 +971,9 @@ const SCENES = [
   { k: "未发货仅退款", c: "#c9a962" },
   { k: "在途仅退款", c: "#d8c89b" },
   { k: "已收到货仅退款", c: "#e8dfc6" },
-  { k: "退货退款", c: "#2f2c26" }
+  /* f：aggRange 里的实际列名。退货退款场景名不带「金额」，与 SUM_KEYS 的「退货退款金额」不同名，
+     之前直接用 s.k 取值会永远是 undefined → 0，单勾退货退款时整张图空掉 */
+  { k: "退货退款", f: "退货退款金额", c: "#2f2c26" }
 ];
 
 /* 趋势图可选指标池。
@@ -1522,10 +1560,13 @@ function ratios(a) {
   r.UV价值 = ok(a.GMV, a.UV) ? a.GMV / a.UV : null;
   r.加购率 = ok(a.加购人数, a.UV) ? a.加购人数 / a.UV : null;
   r.仅退款率 = ok(a.仅退款金额, a.GMV) ? a.仅退款金额 / a.GMV : null;
-  r.退货退款率 = ok(a.退货退款金额, a.GMV) ? a.退货退款金额 / a.GMV : null;
+  /* 12-18 口径调整：退货退款只发生在已发货订单上，分母改「发货金额」 */
+  r.退货退款率 = ok(a.退货退款金额, a.发货金额) ? a.退货退款金额 / a.发货金额 : null;
   r.发货退款率 = ok(a.退货退款金额, a.发货金额) ? a.退货退款金额 / a.发货金额 : null;
-  r.费用率 = ok(a.推广花费, a.GMV) ? a.推广花费 / a.GMV : null;
-  r.ROI = ok(a.GMV, a.推广花费) ? a.GMV / a.推广花费 : null;
+  /* 12-18 口径调整（老大指定）：投放效率类指标一律改用 GSV 做分子/分母
+     费用率 = 推广花费 ÷ GSV；ROI = GSV ÷ 推广花费（两者互为倒数）。GSV 2024 月报没有 → null 显示「—」 */
+  r.费用率 = ok(a.推广花费, a.GSV) ? a.推广花费 / a.GSV : null;
+  r.ROI = ok(a.GSV, a.推广花费) ? a.GSV / a.推广花费 : null;
   r.会员人数渗透率 = ok(a.会员成交人数, a.支付买家数) ? a.会员成交人数 / a.支付买家数 : null;
   r.会员金额渗透率 = ok(a.会员成交金额, a.GMV) ? a.会员成交金额 / a.GMV : null;
   return r;
@@ -1657,8 +1698,8 @@ const ACH_METRICS = [
      人数口径留在卡片小字里，两个口径差 3 个点左右属正常（会员客单更高）。 */
   { k: "会员渗透率", label: "会员渗透率", fmt: fmtRate, dir: 1, pct: true, ratio: ["会员成交金额", "GMV"] },
   { k: "加购率", label: "加购率", fmt: fmtRate, dir: 1, pct: true, ratio: ["加购人数", "UV"] },
-  { k: "费用率", label: "推广费用率", fmt: fmtRate, dir: -1, pct: true, ratio: ["推广花费", "GMV"] },
-  { k: "ROI", label: "推广 ROI", fmt: fmtX, dir: 1, ratio: ["GMV", "推广花费"] }
+  { k: "费用率", label: "推广费用率", fmt: fmtRate, dir: -1, pct: true, ratio: ["推广花费", "GSV"] },
+  { k: "ROI", label: "推广 ROI", fmt: fmtX, dir: 1, ratio: ["GSV", "推广花费"] }
 ];
 
 function renderAchieve() {
@@ -1679,6 +1720,8 @@ function renderAchieve() {
      给一个能接去重分母的取值器，否则这些「其实算得出来」的比率会被一律标成「无此项」。 */
   function achVal(m, a, r, dedup) {
     if (!a) return null;
+    /* 2024 月报段没有日 UV，只有月报去重值（dedup）；2025+ 一律按日累加，不再用月去重 */
+    if (m.k === "UV" && dedup && dedup.uv) return dedup.uv;
     /* 发货CR = 发货金额 ÷ 客单价 ÷ UV
        客单价本身 = GMV ÷ 支付买家数，代进去就是 (发货金额×买家数)÷(GMV×UV)。
        2024 月报段没有「发货金额」，分子缺失 → 返回 null，由 HZ_MISS 统一标「2024无此项」。 */
@@ -1704,12 +1747,12 @@ function renderAchieve() {
   /* 区间完全落在 2024-06~12（只有月报）时，退款/会员/目标类指标在源里就没有，
      不能拿 0 冒充，也不能让 2025+ 的日累加口径去和月报口径做同比。 */
   const histOnly = inHistZone(st.from, st.to);
-  /* 客单价/费用率/ROI 不在此列：分子分母 2024 月报都有（GMV / 支付买家数 / 推广花费），
-     算出来就是真实值，可直接看。CR 与加购率也不在此列——它们的分母换成月报去重人数即可，
-     由 achVal 处理，并在标签上标明口径。 */
+  /* 客单价不在此列：分子分母 2024 月报都有（GMV / 支付买家数），算出来就是真实值，可直接看。
+     费用率 / ROI 已改为 GSV 口径（12-18）：2024 月报没有 GSV → 一并列为「2024无此项」。
+     CR 与加购率也不在此列——它们的分母换成月报去重人数即可，由 achVal 处理，并在标签上标明口径。 */
   /* 发货CR 与 会员渗透率 的分子（发货金额 / 会员成交人数）2024 月报里根本没有，
      实测 daily 表 2024 段这两列 214 行全为空，必须一并列为「2024无此项」。 */
-  const HZ_MISS = new Set(["发货金额", "GSV", "仅退款金额", "退货退款金额", "发货CR", "会员渗透率"]);
+  const HZ_MISS = new Set(["发货金额", "GSV", "仅退款金额", "退货退款金额", "发货CR", "会员渗透率", "费用率", "ROI"]);
   /* 目标表 2026-04-01 起才有值。区间起点早于这一天时，「目标」只统计了后段，
      拿它做分母会让达成率凭空翻倍（2024-12~2026-11 实测 GMV 达成 208%）。
      这种区间不给达成率，只给实际值。 */
@@ -1721,9 +1764,9 @@ function renderAchieve() {
   /* 跨 2024 边界时，哪些指标的「幅度」不能给：
      2024 是月报去重人数，2025+ 是日累加人次，同一个「加购人数」两边差 13%，
      同一个「支付转化率」两边差一倍——直接相除会造出一个不存在的大涨大跌。
-     费用率与 ROI 不在此列：分子分母（推广花费 / GMV）两边都是可加金额，口径一致。 */
-  const HZ_CMP = new Set(["发货金额", "GSV", "仅退款金额", "退货退款金额",
-    "支付买家数", "加购人数", "客单价", "CR", "加购率", "发货CR", "会员渗透率"]);
+     费用率与 ROI 已改 GSV 口径（12-18），2024 月报没有 GSV → 幅度一并留空。 */
+  const HZ_CMP = new Set(["发货金额", "GSV", "仅退款金额", "退货退款金额", "UV",
+    "支付买家数", "加购人数", "客单价", "CR", "加购率", "发货CR", "会员渗透率", "费用率", "ROI"]);
   const momInHist = mom ? inHistZone(mFrom, mTo) : false;
   /* 注意：yFrom/yTo 在下面才定义，这里直接用 shiftYear 算，避免 TDZ 报错 */
   const yoyInHist = yoy ? inHistZone(shiftYear(st.from), shiftYear(st.to)) : false;
@@ -1772,12 +1815,6 @@ function renderAchieve() {
     const dYoy = (yoy && yoyInHist) ? uvDedupOf(shiftYear(st.from), shiftYear(st.to)) : null;
     let pv = (mom && !miss && !crossMom(k)) ? achVal(m, mom, rm, dMom) : null;
     let yv = (yoy && !miss && !crossYoy(k)) ? achVal(m, yoy, ry, dYoy) : null;
-    /* UV 跨到 2024 时，日累加那一侧根本不存在。这时只能「去重比去重」，
-       否则会拿 2026 的日累加去除 2024 的月报去重，凭空放大 70%。 */
-    if (k === "UV" && !miss && uvD) {
-      if (dMom) pv = dMom.uv;
-      if (dYoy) yv = dYoy.uv;
-    }
     const rate = (v != null && t) ? v / t : null;
     /* 对比幅度：跟随顶部「对比」基准（环比 / 同比 / 自定义），与渠道页 KPI 徽章同一套口径。
        对比期落在 2024（月报去重）时，本期也换成去重值，跨口径边界时不给幅度。 */
@@ -1786,38 +1823,19 @@ function renderAchieve() {
       bv = (k === "UV" && cmpBaseHistA && cmpDedupA) ? cmpDedupA.uv
         : achVal(m, cmpBaseA.o, cmpRatesA, cmpBaseHistA ? cmpDedupA : null);
     }
-    const cv = (k === "UV" && cmpBaseHistA && uvD) ? uvD.uv : v;
+    const cv = v;
     const cd = (cmpBaseA && cv != null) ? pctChange(cv, bv) : null;
     const bad = rate != null && ((m.dir > 0 && rate < 0.9) || (m.dir < 0 && rate > 1.1));
     const arrow = x => x == null ? "" : (x > 0 ? "up" : "down");
     /* UV 特判：有生意参谋真值时才换主数字，达成率/环比/同比一律走日累加（与目标同口径） */
-    const isUV = k === "UV", du = (isUV && !miss) ? uvD : null;
-    const showV = miss ? null : (du ? du.uv : v);
+    /* 12-22：UV 只在 2024 月报段用月报去重值（没有日数据）；2025+ 一律按天累加 */
+    const isUV = k === "UV", du = (isUV && !miss && histOnly) ? uvD : null;
+    const showV = miss ? null : v;
     const hzRate = histOnly && (k === "CR" || k === "加购率");
     const lbl = miss ? `${m.label}<small>2024无此项</small>`
       : isUV ? (du ? `UV 访客数<span class="tag-mini">月去重</span>` : "UV 访客数<small>人次</small>")
       : hzRate ? `${m.label}<small>月报去重口径</small>` : m.label;
-    const duSub = !du ? ""
-      : histOnly
-        ? `<span>月报去重值（2024 无日数据）</span>`
-        : `<span>日累加 ${fmtInt(v)} 人次 · 达成 ${rate == null ? "—" : (rate * 100).toFixed(1) + "%"}（日累加）</span>`;
-    /* CR 长期只做到目标的一半时，「目标是否延用旧版」比「没达成」更值得先查。
-       目标表 2026-09 起 CR 目标从 1.0~1.2% 降到 0.57~0.68%，前后不是一套定法。 */
-    const crNote = (k === "CR" && rate != null && rate < 0.7)
-      ? `<span style="color:#b8442f">目标 CR ${fmtRate(t)}、实际 ${fmtRate(v)}，差近一倍。目标表 9 月起 CR 目标已降到 0.6% 左右，这一段若延用旧版，应先核对目标再谈达成率。</span>`
-      : "";
-    /* UV 达成率是派生值推出来的，必须把算式摆在脸上，否则 138% 会被读成「流量超额完成」 */
-    const uvNote = (isUV && uvRate != null)
-      ? `<span style="color:#8b8577" title="UV 目标 ＝ 支付买家数目标 ÷ CR 目标，是派生值">目标派生：买家 <b>${pctTxt(buyRate)}</b> ÷ CR <b>${pctTxt(crRate)}</b> ＝ ${pctTxt(uvRate)}</span>`
-        + (uvWarn ? `<span style="color:#b8442f"><b>流量超目标，但转化未达标：UV 超额不等于完成</b></span>` : "")
-      : "";
-    /* 发货CR / 会员渗透率 是本次新增指标，必须把算式写在卡上，否则又是一个「维度未知」 */
-    const shipCrNote = (k === "发货CR" && !miss)
-      ? `<span style="color:#8b8577">发货金额 ÷ 客单价 ÷ UV　比 CR 更严：已扣掉退款</span>` : "";
-    const memNote = (k === "会员渗透率" && !miss)
-      ? `<span>会员成交金额 ÷ GMV　金额口径${
-          (cur.会员成交人数 && cur.支付买家数) ? `；人数口径 ${fmtRate(cur.会员成交人数 / cur.支付买家数)}` : ""
-        }</span>` : "";
+    const duSub = du ? `<span>月报去重值（2024 无日数据）</span>` : "";
     /* 达成率原本绝对定位在卡片右上角，和「目标」之间隔着一整个数值，读数要来回跳。
        现在：第一行「目标 xxx　达成率 yy%」，第二行「环比 +m%　同比 +y%」——
        三个百分比分两行是为了防误读：达成率跟目标同源，环同比是两期对比，混在一行会被当成同一件事。 */
@@ -1827,10 +1845,6 @@ function renderAchieve() {
       <div class="k-l">${lbl}</div>
       <div class="k-v num">${showV == null ? "—" : m.fmt(showV)}</div>
       <div class="k-s num">
-        ${crNote}
-        ${uvNote}
-        ${shipCrNote}
-        ${memNote}
         ${duSub}
         ${t != null
           ? `<span class="k-tgt">目标 <b>${m.fmt(t)}</b>${rateBadge}</span>`
@@ -1869,7 +1883,9 @@ function renderAchieve() {
       k: k, cat: ACH_KPI_CAT[k] || "trade", label: k, short: ACH_KPI_SHORT[k],
       html: renderKpi(k)
     })),
-    { def: ACH_KPI_DEF, cmpTag: cmpTagA });
+    { def: ACH_KPI_DEF, cmpTag: cmpTagA,
+      uncheckedNote: "未勾选的指标不显示卡片；下方「分期明细」的列同步只保留已选指标",
+      onChange: () => paintAchPeriod() });
 
   /* 指标表（表内筛选：达成状态 / 关键词 / 表头排序）
      对比列跟随顶部「对比」基准（环比 / 同比 / 自定义），与 KPI 徽章、渠道页同一套口径：
@@ -1885,12 +1901,12 @@ function renderAchieve() {
     /* 对比期无数据时必须给 null，不能退回本期值——否则对比列会显示成和本期一样的假数 */
     let bv = null, bvDedup = false;
     if (cmpBaseA && !miss && !(HZ_CMP.has(m.k) && histOnly !== cmpBaseHistA)) {
-      if (m.k === "UV" && cmpBaseHistA && cmpDedupA) { bv = cmpDedupA.uv; bvDedup = true; }
-      else bv = achVal(m, cmpBaseA.o, cmpRatesA, cmpBaseHistA ? cmpDedupA : null);
+      bv = achVal(m, cmpBaseA.o, cmpRatesA, cmpBaseHistA ? cmpDedupA : null);
+      bvDedup = !!(m.k === "UV" && cmpBaseHistA && cmpDedupA);
     }
     const rate = (v != null && t) ? v / t : null;
-    const cv = (m.k === "UV" && cmpBaseHistA && uvD) ? uvD.uv : v;
-    return { m, v, t, bv, rate, bvDedup, du: (m.k === "UV" && !miss) ? uvD : null,
+    const cv = v;
+    return { m, v, t, bv, rate, bvDedup, du: (m.k === "UV" && !miss && histOnly) ? uvD : null,
       cmp: (cmpBaseA && !miss && cv != null && bv != null) ? pctChange(cv, bv) : null,
       miss, state: miss ? "无数据" : (rate == null ? "无目标" : (rate >= 1 ? "达标" : "未达成")) };
   });
@@ -1951,39 +1967,54 @@ function renderAchieve() {
     dims: DIM_ACH, defSort: "", ph: "搜索指标名", paint: paintAch });
   paintAch();
 
-  /* 分期明细：真正跟「按日 / 按周 / 按月」联动的是这张表。
+  /* 分期明细：行跟「按日 / 按周 / 按月」联动；列跟上方「选择指标」勾选联动（12-22）。
      上面的 KPI 卡和「指标全景」都是整个区间的汇总——切粒度本来就不该变，
      过去只有趋势图跟着变，看上去就像「切了没反应」。 */
   const gsp = groupBy(st.grain, DIDX[st.from], DIDX[st.to]);
   const pLabel = st.grain === "day" ? "日期" : st.grain === "week" ? "周" : "月份";
-  const pHead = `<thead><tr><th>${pLabel}</th>
-    <th class="num">GMV</th><th class="num">发货金额</th><th class="num">GSV</th>
-    <th class="num">UV 人次</th><th class="num">CR</th><th class="num">支付买家数</th>
-    <th class="num">客单价</th><th class="num">仅退款率</th><th class="num">退货退款率</th>
-    <th class="num">推广费用率</th><th class="num">ROI</th></tr></thead>`;
-  const pCells = a => {
-    const r = ratios(a);
-    const money = x => x == null ? "—" : fmtMoney(x);
-    const int = x => x == null ? "—" : fmtInt(x);
-    const rate = x => x == null ? "—" : fmtRate(x);
-    return `<td class="num">${money(a.GMV)}</td>
-      <td class="num">${money(a.发货金额)}</td>
-      <td class="num">${money(a.GSV)}</td>
-      <td class="num">${int(a.UV)}</td>
-      <td class="num">${rate(r.CR)}</td>
-      <td class="num">${int(a.支付买家数)}</td>
-      <td class="num">${r.客单价 == null ? "—" : "¥" + Math.round(r.客单价).toLocaleString("zh-CN")}</td>
-      <td class="num">${rate(r.仅退款率)}</td>
-      <td class="num">${rate(r.退货退款率)}</td>
-      <td class="num">${rate(r.费用率)}</td>
-      <td class="num">${r.ROI == null ? "—" : fmtX(r.ROI)}</td>`;
+  const PER_HEAD = {
+    GMV: "GMV", "发货金额": "发货金额", GSV: "GSV", "支付买家数": "支付买家数",
+    UV: "UV 人次", CR: "CR", "客单价": "客单价", "发货CR": "发货CR",
+    "加购率": "加购率", "加购人数": "加购人数", "会员渗透率": "会员渗透率",
+    "仅退款金额": "仅退款金额", "退货退款金额": "退货退款金额",
+    "费用率": "推广费用率", ROI: "ROI"
   };
-  const pBody = gsp.map(g => `<tr><td>${g.label}</td>${pCells(aggRange(g.i0, g.i1))}</tr>`).join("");
-  $("#tbl-ach-period").innerHTML =
-    pHead + `<tbody>${pBody}<tr class="total"><td>合计</td>${pCells(cur)}</tr></tbody>`;
-  const pHint = $("#ach-hint2");
-  if (pHint) pHint.innerHTML =
-    `跟随顶部「${st.grain === "day" ? "按日" : st.grain === "week" ? "按周" : "按月"}」· 共 <b>${gsp.length}</b> 行 · ${st.from} ~ ${st.to}${gsp.length > FOLD_MIN - 1 ? `　长表已收起，展开后${gsp.length > 12 ? "表内滚动" : "整表展开"}` : ""}`;
+  const PER_TIP = {
+    "发货CR": "发货CR = 发货金额 ÷ 客单价 ÷ UV",
+    "费用率": "推广费用率 = 推广花费 ÷ GSV",
+    ROI: "ROI = GSV ÷ 推广花费",
+    UV: "UV 人次 = 日累加"
+  };
+  const PER_M = new Map(ACH_METRICS.map(m => [m.k, m]));
+  function paintAchPeriod() {
+    const on = (Array.isArray(st.kpiOn) && st.kpiOn.length ? st.kpiOn : ACH_KPI_DEF)
+      .filter(k => PER_M.has(k));
+    const cols = ACH_KPI_ORDER.filter(k => on.includes(k));
+    const pHead = `<thead><tr><th>${pLabel}</th>`
+      + cols.map(k => {
+        const tip = PER_TIP[k] ? ` title="${PER_TIP[k]}"` : "";
+        return `<th class="num"${tip}>${PER_HEAD[k] || k}</th>`;
+      }).join("") + `</tr></thead>`;
+    const pCells = a => {
+      const r = ratios(a);
+      return cols.map(k => {
+        const m = PER_M.get(k);
+        const v = achVal(m, a, r, null);
+        /* 2024 月报段：UV / CR / 加购率 走月报去重人数，标一下口径 */
+        const sub = (v != null && histOnly && (k === "UV" || k === "CR" || k === "加购率"))
+          ? `<br><span class="cell-sub">${k === "UV" ? "月报去重" : "月报口径"}</span>` : "";
+        return `<td class="num">${v == null ? "—" : m.fmt(v)}${sub}</td>`;
+      }).join("");
+    };
+    const pBody = gsp.map(g => `<tr><td>${g.label}</td>${pCells(aggRange(g.i0, g.i1))}</tr>`).join("");
+    $("#tbl-ach-period").innerHTML =
+      pHead + `<tbody>${pBody}<tr class="total"><td>合计</td>${pCells(cur)}</tr></tbody>`;
+    const pHint = $("#ach-hint2");
+    if (pHint) pHint.innerHTML =
+      `列跟随顶部「选择指标」· 已选 <b>${cols.length}</b> 项 · 行跟随「${st.grain === "day" ? "按日" : st.grain === "week" ? "按周" : "按月"}」共 <b>${gsp.length}</b> 行 · ${st.from} ~ ${st.to}${gsp.length > FOLD_MIN - 1 ? `　长表已收起，展开后${gsp.length > 12 ? "表内滚动" : "整表展开"}` : ""}`;
+    try { applyFold($("#tbl-ach-period")); } catch (e) {}
+  }
+  paintAchPeriod();
 
   /* 指标趋势（抖音罗盘式）：自己选 Y1 主指标、Y2 对比指标，各占一条轴。
      原来是「点图例增减多个指标」，四个以上挤在两轴里就读不出绝对值了；
@@ -2006,9 +2037,9 @@ function renderAchieve() {
     { k: "加购率", label: "加购率", kind: "rate", color: "#c0392b", num: ["加购人数"], den: ["UV"] },
     { k: "会员渗透率", label: "会员渗透率（金额）", kind: "rate", color: "#8e6b9e", num: ["会员成交金额"], den: ["GMV"] },
     { k: "仅退款率", label: "仅退款率", kind: "rate", color: "#c98b62", num: ["仅退款金额"], den: ["GMV"] },
-    { k: "退货退款率", label: "退货退款率", kind: "rate", color: "#7a6a5a", num: ["退货退款金额"], den: ["GMV"] },
-    { k: "费用率", label: "推广费用率", kind: "rate", color: "#6f8fa8", num: ["推广花费"], den: ["GMV"] },
-    { k: "ROI", label: "推广 ROI", kind: "rate", color: "#4a4741", num: ["GMV"], den: ["推广花费"] }
+    { k: "退货退款率", label: "退货退款率", kind: "rate", color: "#7a6a5a", num: ["退货退款金额"], den: ["发货金额"] },
+    { k: "费用率", label: "推广费用率", kind: "rate", color: "#6f8fa8", num: ["推广花费"], den: ["GSV"] },
+    { k: "ROI", label: "推广 ROI", kind: "rate", color: "#4a4741", num: ["GSV"], den: ["推广花费"] }
   ];
   const idxOf = k => IDX_M.find(m => m.k === k) || IDX_M[0];
   const idxFmt = m => m.kind === "money" ? fmtMoney : m.kind === "count" ? fmtInt
@@ -2141,9 +2172,9 @@ function renderAchieve() {
     ? `<br><b>注意</b>：区间含 ${D.meta.refundClosedThrough} 之后的日期，退货退款未回填，<b>GSV / 退货退款率会偏高</b>（表中斜纹标出）。`
     : "";
   const histNote = histOnly
-    ? `<br><b>2024-06~12 只有月报</b>：月度口径，GMV / UV（去重）/ 买家数 / 加购 / 推广花费 有值，<b>费用率与 ROI 照常可算</b>；CR 与加购率的分母改用月报去重人数，<b>不可与 2025+ 日累加口径横比</b>。发货金额、GSV、退款、目标月报里没有，显示「—」不是 0。`
+    ? `<br><b>2024-06~12 只有月报</b>：月度口径，GMV / UV（去重）/ 买家数 / 加购 / 推广花费 有值；CR 与加购率的分母改用月报去重人数，<b>不可与 2025+ 日累加口径横比</b>。发货金额、GSV、退款、目标月报里没有，显示「—」不是 0；费用率与 ROI 已改 GSV 口径，同期同样显示「—」。`
     : (crossYoy("CR") || crossMom("CR"))
-      ? `<br><b>本期对比期涉及 2024</b>：2024 是去重人数、2025 起是日累加人次，跨年只给 <b>GMV / UV（去重比去重）/ 费用率 / ROI</b>，其余人数与比率类幅度留空，不拿两套口径相除。`
+      ? `<br><b>本期对比期涉及 2024</b>：2024 是去重人数、2025 起是日累加人次，跨年只给 <b>GMV / UV（去重比去重）</b>，其余人数与比率类幅度留空（费用率与 ROI 改 GSV 口径后 2024 无 GSV，幅度同样留空），不拿两套口径相除。`
       : "";
   /* UV 口径动态说明：只说「本期有真值」或「本期没有，显示人次」 */
   const uvNote = (() => {
@@ -2176,28 +2207,60 @@ function renderAchieve() {
 function renderRefund() {
   const st = S.refund;
   buildFilters("refund", { grain: true, scenes: true });
-  const { cur } = periodCompare("refund");
+  const pcRf = periodCompare("refund");
+  const { cur } = pcRf;
   const rc = ratios(cur);
 
+  /* 对比基准：顶部「对比」（环比 / 同比 / 自定义）驱动 6 张 KPI 徽章，
+     与业绩达成 / 渠道 / 产品同口径；自定义日期一改就重算。 */
+  const cmRf = cmpMeta("refund", pcRf);
+  const cbRf = cmRf.base ? cmRf.base.o : null;
+  const rfHd = document.getElementById("kpihd-refund");
+  if (rfHd) rfHd.innerHTML = `<span class="kh-l">核心指标</span>${cmRf.tag}`;
+
   /* 两个退款列在 2024 都没有，null + null 会算出 0，这里显式给 null */
-  const refSum = (cur.仅退款金额 == null && cur.退货退款金额 == null)
-    ? null : (cur.仅退款金额 || 0) + (cur.退货退款金额 || 0);
-  const cardDef = [
-    { l: "GMV", v: fmtMoney(cur.GMV) },
-    { l: "发货金额", v: fmtMoney(cur.发货金额) },
-    { l: "仅退款金额", v: fmtMoney(cur.仅退款金额), s: `仅退款率 ${fmtRate(rc.仅退款率)}` },
-    { l: "退货退款金额", v: fmtMoney(cur.退货退款金额), s: `退货退款率 ${fmtRate(rc.退货退款率)}` },
-    { l: "退款合计", v: fmtMoney(refSum), s: `占 GMV ${fmtRate(rc.仅退款率 == null && rc.退货退款率 == null ? null : (refSum || 0) / cur.GMV)}` },
-    { l: "GSV / 当日NET", v: fmtMoney(cur.GSV) }
-  ];
-  $("#kpi-refund").innerHTML = cardDef.map(c => `<div class="kpi">
-      <div class="k-l">${c.l}</div>
-      <div class="k-v num">${c.v}</div>
-      <div class="k-s num">${c.s ? `<span>${c.s}</span>` : ""}</div>
-    </div>`).join("");
+  const refSumOf = a => (a.仅退款金额 == null && a.退货退款金额 == null)
+    ? null : (a.仅退款金额 || 0) + (a.退货退款金额 || 0);
+  const refSum = refSumOf(cur);
+  const rfBadge = (v, pick) => yoyCell(v, cbRf ? pick(cbRf) : null, cmRf.tip);
+  $("#kpi-refund").innerHTML = [
+    kpiCard("GMV", fmtMoney(cur.GMV), "", rfBadge(cur.GMV, a => a.GMV)),
+    kpiCard("发货金额", fmtMoney(cur.发货金额), "", rfBadge(cur.发货金额, a => a.发货金额)),
+    kpiCard("仅退款金额", fmtMoney(cur.仅退款金额), `仅退款率 ${fmtRate(rc.仅退款率)}`,
+      rfBadge(cur.仅退款金额, a => a.仅退款金额)),
+    kpiCard("退货退款金额", fmtMoney(cur.退货退款金额), `退货退款率 ${fmtRate(rc.退货退款率)}`,
+      rfBadge(cur.退货退款金额, a => a.退货退款金额)),
+    kpiCard("退款合计", fmtMoney(refSum),
+      `占 GMV ${fmtRate(refSum == null ? null : pctOf(refSum, cur.GMV))}`,
+      rfBadge(refSum, refSumOf)),
+    kpiCard("GSV", fmtMoney(cur.GSV), "", rfBadge(cur.GSV, a => a.GSV))
+  ].join("");
 
   const gs = groupBy(st.grain, DIDX[st.from], DIDX[st.to]);
   const lbl = gs.map(g => g.label);
+
+  /* 分期明细 GSV 对比列：每行按顶部「对比」的对比窗口做同序位映射
+     （本期第 1 天 ↔ 对比期第 1 天 …），环比=上期窗口、同比=去年同窗口、自定义=选定对比期；
+     对比期窗口覆盖不到的行显示「—」，不拿半截区间凑数。 */
+  const gsvCmp = (() => {
+    const bs = cmRf.base;
+    if (!bs) return null;
+    const s0 = DIDX[st.from], b0 = DIDX[bs.a], b1 = DIDX[bs.b];
+    const j = CI.GSV;
+    if (s0 == null || b0 == null || b1 == null || j == null) return null;
+    const shift = b0 - s0;
+    const at = (i0, i1) => {
+      const a = i0 + shift, b = i1 + shift;
+      if (a < b0 || b > b1) return null;
+      let s = 0, seen = false;
+      for (let i = a; i <= b; i++) {
+        const v = D.daily.rows[i][j];
+        if (v != null && isFinite(v)) { s += v; seen = true; }
+      }
+      return seen ? s : null;
+    };
+    return { at };
+  })();
 
   /* 堆叠场景图 */
   const active = SCENES.filter(s => st.scenes.includes(s.k));
@@ -2208,7 +2271,7 @@ function renderRefund() {
       labels: lbl,
       datasets: active.map((s, i) => ({
         label: s.k,
-        data: gs.map(g => aggRange(g.i0, g.i1)[s.k] || 0),
+        data: gs.map(g => { const v = aggRange(g.i0, g.i1)[s.f || s.k]; return v == null ? null : v; }),
         backgroundColor: s.c,
         borderRadius: i === active.length - 1 ? 2 : 0,
         maxBarThickness: 26,
@@ -2234,7 +2297,7 @@ function renderRefund() {
       datasets: [
         { label: "仅退款率", data: gs.map(g => { const a = aggRange(g.i0, g.i1); return a.GMV ? a.仅退款金额 / a.GMV * 100 : null; }),
           borderColor: "#c9a962", backgroundColor: "rgba(201,169,98,.10)", fill: true, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 3, tension: .25 },
-        { label: "退货退款率", data: gs.map(g => { const a = aggRange(g.i0, g.i1); return a.GMV ? a.退货退款金额 / a.GMV * 100 : null; }),
+        { label: "退货退款率", data: gs.map(g => { const a = aggRange(g.i0, g.i1); return a.发货金额 && a.退货退款金额 != null ? a.退货退款金额 / a.发货金额 * 100 : null; }),
           borderColor: "#2f2c26", borderWidth: 1.6, pointRadius: 0, pointHoverRadius: 3, tension: .25 }
       ]
     },
@@ -2260,16 +2323,32 @@ function renderRefund() {
   const SORT_RF = {
     gmv: r => r.a.GMV, gsv: r => r.a.GSV,
     only: r => (r.a.GMV ? r.a.仅退款金额 / r.a.GMV : null),
-    ret: r => (r.a.GMV ? r.a.退货退款金额 / r.a.GMV : null)
+    ret: r => (r.a.发货金额 && r.a.退货退款金额 != null ? r.a.退货退款金额 / r.a.发货金额 : null),
+    gcmp: r => { if (!gsvCmp) return null; const b = gsvCmp.at(r.g.i0, r.g.i1);
+      return (r.a.GSV != null && b != null && b > 0) ? r.a.GSV / b - 1 : null; }
   };
   const paintRf = () => {
     const view = tfOrder(tRf, tfFilter(tRf, DIM_RF, prows, r => r.g.label + " " + r.g.full), "", SORT_RF);
     const tot = sumA(view);
+    /* 合计行的对比基准：整表无筛选时直接用顶部对比期整段 GSV（与 KPI 卡徽章同数，
+       避免 30 天窗口按序位只对上 31 天基准期的前 30 天）；表内筛选后按命中期重算 */
+    let totBase = null;
+    if (gsvCmp && view.length) {
+      if (view.length === prows.length && cbRf && cbRf.GSV != null) totBase = cbRf.GSV;
+      else {
+        let s = 0, ok = true;
+        view.forEach(r => { const b = gsvCmp.at(r.g.i0, r.g.i1); if (b == null) ok = false; else s += b; });
+        totBase = ok ? s : null;
+      }
+    }
+    const nCol = gsvCmp ? 11 : 10;
     const head = `<thead><tr><th>${st.grain === "day" ? "日期" : st.grain === "week" ? "周" : "月份"}</th>`
       + tfTh(tRf, "gmv", "GMV") + tfTh(tRf, "", "发货金额")
       + tfTh(tRf, "", "未发货仅退款") + tfTh(tRf, "", "在途仅退款") + tfTh(tRf, "", "已收到货仅退款")
       + tfTh(tRf, "", "退货退款") + tfTh(tRf, "only", "仅退款率") + tfTh(tRf, "ret", "退货退款率")
-      + tfTh(tRf, "gsv", "GSV") + `</tr></thead>`;
+      + tfTh(tRf, "gsv", "GSV")
+      + (gsvCmp ? tfTh(tRf, "gcmp", `GSV${cmRf.short}`, `${cmRf.base.a.slice(2)}~${cmRf.base.b.slice(2)}`) : "")
+      + `</tr></thead>`;
     const body = view.map(r => {
       const a = r.a, stale = r.stale;
       return `<tr class="${stale ? "stale" : ""}" title="${r.g.full}">
@@ -2281,21 +2360,23 @@ function renderRefund() {
       <td class="num">${fmtMoney(a.已收到货仅退款)}</td>
       <td class="num">${fmtMoney(a.退货退款金额)}</td>
       <td class="num">${fmtRate(a.GMV ? a.仅退款金额 / a.GMV : null)}</td>
-      <td class="num">${fmtRate(a.GMV ? a.退货退款金额 / a.GMV : null)}</td>
-      <td class="num">${fmtMoney(a.GSV)}</td></tr>`;
+      <td class="num">${fmtRate(a.发货金额 && a.退货退款金额 != null ? a.退货退款金额 / a.发货金额 : null)}</td>
+      <td class="num">${fmtMoney(a.GSV)}</td>
+      ${gsvCmp ? `<td class="num">${yoyCell(a.GSV, gsvCmp.at(r.g.i0, r.g.i1), cmRf.tip)}</td>` : ""}</tr>`;
     }).join("");
     const totRow = `<tr class="total"><td>合计<span class="dim" style="margin-left:6px">${view.length} 期</span></td>
       <td class="num">${fmtMoney(tot.GMV)}</td><td class="num">${fmtMoney(tot.发货金额)}</td>
       <td class="num">${fmtMoney(tot.未发货仅退款)}</td><td class="num">${fmtMoney(tot.在途仅退款)}</td>
       <td class="num">${fmtMoney(tot.已收到货仅退款)}</td><td class="num">${fmtMoney(tot.退货退款金额)}</td>
       <td class="num">${fmtRate(tot.GMV ? tot.仅退款金额 / tot.GMV : null)}</td>
-      <td class="num">${fmtRate(tot.GMV ? tot.退货退款金额 / tot.GMV : null)}</td>
-      <td class="num">${fmtMoney(tot.GSV)}</td></tr>`;
+      <td class="num">${fmtRate(tot.发货金额 && tot.退货退款金额 != null ? tot.退货退款金额 / tot.发货金额 : null)}</td>
+      <td class="num">${fmtMoney(tot.GSV)}</td>
+      ${gsvCmp ? `<td class="num">${yoyCell(tot.GSV, totBase, cmRf.tip)}</td>` : ""}</tr>`;
     $("#tbl-refund").innerHTML = head + `<tbody>${totRow}${view.length ? body
-      : `<tr><td colspan="10" class="tempty">没有符合条件的期间</td></tr>`}</tbody>`;
+      : `<tr><td colspan="${nCol}" class="tempty">没有符合条件的期间</td></tr>`}</tbody>`;
     tfNote("#rf-hint", tfOn(tRf)
       ? `筛选后 <b>${view.length}</b> / ${prows.length} 期，合计随筛选重算`
-      : "仅退款率 = 仅退款金额 ÷ GMV；退货退款率 = 退货退款金额 ÷ GMV（付款维度）");
+      : "仅退款率 = 仅退款金额 ÷ GMV；退货退款率 = 退货退款金额 ÷ 发货金额");
   };
   const DIM_RF = [{ key: "closed", label: "退款窗口", options: ["已闭合", "未闭合"],
     get: r => (r.stale ? "未闭合" : "已闭合") }];
@@ -2351,6 +2432,17 @@ function yoyCell(cur, base, tip) {
   if (r >= 5)
     return `<span class="yoy up" title="基数 ${fmtInt(base)}，过小导致同比失真">>+500%</span>`;
   return `<span class="yoy ${r > 0 ? "up" : "down"}"${tt}>${r > 0 ? "+" : "\u2212"}${Math.abs(r * 100).toFixed(1)}%</span>`;
+}
+
+/* 比率型指标（退款率 / 退货退款率等）的对比：用「百分点差 pp」而不是百分比的百分比。
+   退款率升高是变差，所以上升走 down（绿）、下降走 up（红）——与顶部指标条里的退款率口径一致。 */
+function ppCell(cur, base, tip) {
+  const tt = tip ? ` title="${tip}"` : "";
+  if (cur == null || base == null || !isFinite(cur) || !isFinite(base))
+    return `<span class="yoy flat"${tt}>—</span>`;
+  const d = cur - base;
+  if (Math.abs(d) < 0.00005) return `<span class="yoy flat"${tt}>0.00pp</span>`;
+  return `<span class="yoy ${d > 0 ? "down" : "up"}"${tt}>${d > 0 ? "+" : "\u2212"}${Math.abs(d * 100).toFixed(2)}pp</span>`;
 }
 
 /* 渠道走势图可选指标 */
@@ -3297,80 +3389,129 @@ function renderRefundSku() {
   const rows = skuRows(skuAgg(from, to, false));
   const T = sumRows(rows);
   const refund = T.only + T.ret;
-  const rate = pctOf(refund, T.gmv);
   const refOK = covOk("refund", from, to);   // 2024 段无单品退款明细
+  /* 退货退款率：退货退款 ÷ 发货金额（发货 = GMV − 仅退款）；无退款明细的区间给 null →「—」 */
+  const retrOK = refOK;
+  const retrOf = r => (refOK && r.ship ? r.ret / r.ship : null);
+  const retrTxt = r => { const v = retrOf(r); return v == null ? "—" : fmtRate(v); };
+  const bBaseRetr = b => (b && b.ship ? b.ret / b.ship : null);
+  /* 整体退货退款率（退货退款 ÷ 发货金额），产品线图虚线用 */
+  const retrAll = retrOK ? pctOf(T.ret, T.gmv - T.only) : null;
 
   const ranked = rows.filter(r => r.refund > 0).sort((a, b) => b.refund - a.refund);
-  const top10sum = ranked.slice(0, 10).reduce((a, r) => a + r.refund, 0);
-
-  const yFrom = shiftYear(from), yTo = shiftYear(to);
-  const hasYoy = yTo >= DATES[0] && covOk("refund", yFrom, yTo);
-  let yRefund = null;
-  if (hasYoy) yRefund = skuRows(skuAgg(yFrom, yTo, false)).reduce((a, r) => a + r.only + r.ret, 0);
 
   const dabo = rows.filter(r => r.info.link === "达播");
   const self = rows.filter(r => r.info.link !== "达播");
-  const dg = dabo.reduce((a, r) => a + r.gmv, 0), dr = dabo.reduce((a, r) => a + r.refund, 0);
-  const sg = self.reduce((a, r) => a + r.gmv, 0), sr = self.reduce((a, r) => a + r.refund, 0);
+  /* 12-22：达播卡改「达播发货退款率」= 达播退货退款 ÷ 达播发货金额（GMV − 仅退款），
+     与渠道明细/业绩达成「发货退款率」、本页「大类发货与退款率」同口径；非达播副行同口径 */
+  const sumOf = list => list.reduce((a, r) => {
+    a.gmv += r.gmv || 0; a.only += r.only || 0; a.ret += r.ret || 0; return a;
+  }, { gmv: 0, only: 0, ret: 0 });
+  const dSum = sumOf(dabo), sSum = sumOf(self);
+  const dg = dSum.gmv, dOnly = dSum.only, dRet = dSum.ret, dShip = dg - dOnly;
+  const sg = sSum.gmv, sOnly = sSum.only, sRet = sSum.ret, sShip = sg - sOnly;
+  const daboRate = (refOK && dShip) ? dRet / dShip : null;
+  const selfRate = (refOK && sShip) ? sRet / sShip : null;
 
+  /* 对比基准：顶部「对比」（环比 / 同比 / 自定义）驱动本页 KPI 徽章；
+     对比期同样按 SKU 粒度重算（该段无单品退款明细时 B 为 null → 徽章显示「—」）。 */
+  const pcRs = periodCompare(KEY);
+  const cmRs = cmpMeta(KEY, pcRs);
+  const rsHd = document.getElementById("kpihd-refund-sku");
+  if (rsHd) rsHd.innerHTML = `<span class="kh-l">核心指标</span>${cmRs.tag}`;
+  let B = null, bMap = null;
+  if (cmRs.base && covOk("refund", cmRs.base.a, cmRs.base.b)) {
+    const bRows = skuRows(skuAgg(cmRs.base.a, cmRs.base.b, false));
+    bMap = new Map(bRows.map(r => [r.id, r]));
+    const bT = sumRows(bRows);
+    const bD = sumOf(bRows.filter(r => r.info.link === "达播"));
+    const bDShip = bD.gmv - bD.only;
+    B = {
+      gmv: bT.gmv, ship: bT.gmv - bT.only, only: bT.only, ret: bT.ret,
+      refSum: bT.only + bT.ret, gsv: bT.gmv - bT.only - bT.ret,
+      dabo: bDShip ? bD.ret / bDShip : null
+    };
+  }
+  /* 12-22：KPI 条 = 达播发货退款率 + 退款概览六项（GMV / 发货金额 / 仅退款 / 退货退款 / 退款合计 / GSV） */
+  const Tship = T.gmv - T.only;
+  const Tref = T.only + T.ret;
+  const Tgsv = T.gmv - T.only - T.ret;
+  const hasRows = rows.length > 0;
+  const bdRs = (v, pick) => yoyCell(v, B ? pick(B) : null, cmRs.tip);
   $("#kpi-refund-sku").innerHTML = [
-    kpiCard("退款金额合计", refOK ? fmtMoney(refund) : "—", refOK ? `仅退款 ${fmtMoney(T.only)}　退货退款 ${fmtMoney(T.ret)}` : "本区间无单品退款明细"),
-    kpiCard("退款率", refOK ? fmtRate(rate) : "—", refOK ? `仅退款率 ${fmtRate(pctOf(T.only, T.gmv))}　退货退款率 ${fmtRate(pctOf(T.ret, T.gmv))}` : `明细源始于 ${covFrom("refund")}`),
-    kpiCard("涉及退款商品数", refOK ? fmtInt(ranked.length) : "—", `有销量商品 ${fmtInt(T.nAct)} 个`),
-    kpiCard("TOP10 集中度", refOK ? fmtRate(pctOf(top10sum, refund)) : "—", refOK ? `前 10 款合计 ${fmtMoney(top10sum)}` : "—"),
-    kpiCard("达播退款率", refOK ? fmtRate(pctOf(dr, dg)) : "—", refOK ? `非达播 ${fmtRate(pctOf(sr, sg))}　达播 GMV ${fmtMoney(dg)}` : "—"),
-    kpiCard("退款金额同比", hasYoy ? yoyBadge(refund, yRefund) : "—", hasYoy ? `去年同期 ${fmtMoney(yRefund)}` : "去年同期无单品退款明细")
+    kpiCard("达播发货退款率", refOK ? fmtRate(daboRate) : "—",
+      refOK ? `<span style="white-space:nowrap">非达播 ${fmtRate(selfRate)}</span>　<span style="white-space:nowrap">达播发货 ${fmtMoney(dShip)}</span>` : "—",
+      yoyCell(daboRate, B ? B.dabo : null, cmRs.tip)),
+    kpiCard("GMV", hasRows ? fmtMoney(T.gmv) : "—", "",
+      bdRs(hasRows ? T.gmv : null, b => b.gmv)),
+    kpiCard("发货金额", refOK ? fmtMoney(Tship) : "—", "",
+      bdRs(refOK ? Tship : null, b => b.ship)),
+    kpiCard("仅退款金额", refOK ? fmtMoney(T.only) : "—",
+      refOK ? `仅退款率 ${fmtRate(pctOf(T.only, T.gmv))}` : "",
+      bdRs(refOK ? T.only : null, b => b.only)),
+    kpiCard("退货退款金额", refOK ? fmtMoney(T.ret) : "—",
+      refOK ? `退货退款率 ${fmtRate(pctOf(T.ret, Tship))}` : "",
+      bdRs(refOK ? T.ret : null, b => b.ret)),
+    kpiCard("退款合计", refOK ? fmtMoney(Tref) : "—",
+      refOK ? `占 GMV ${fmtRate(pctOf(Tref, T.gmv))}` : "",
+      bdRs(refOK ? Tref : null, b => b.refSum)),
+    kpiCard("GSV", refOK ? fmtMoney(Tgsv) : "—", "",
+      bdRs(refOK ? Tgsv : null, b => b.gsv))
   ].join("");
 
-  /* ---- 图1：TOP12 单品 ---- */
-  const top = ranked.slice(0, 12);
-  $("#lg-rs-top").innerHTML = `<span><i style="background:#c9a962"></i>仅退款</span>
-    <span><i style="background:#2f2c26"></i>退货退款</span>
-    <span style="margin-left:auto;color:var(--faint)">${ranked.length} 款有退款</span>`;
-  mkChart("c-rs-top", {
-    type: "bar",
-    data: {
-      labels: top.map(r => shortName(r.info.name, 17)),
-      datasets: [
-        { label: "仅退款", data: top.map(r => r.only), backgroundColor: "#c9a962", stack: "s", maxBarThickness: 15, borderRadius: 0 },
-        { label: "退货退款", data: top.map(r => r.ret), backgroundColor: "#2f2c26", stack: "s", maxBarThickness: 15, borderRadius: 2 }
-      ]
-    },
-    options: {
-      indexAxis: "y", responsive: true, maintainAspectRatio: false,
-      interaction: { mode: "index", intersect: false },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          ...TT, callbacks: {
-            label: c => ` ${c.dataset.label}  ${fmtMoney(c.parsed.x)}`,
-            afterBody: items => {
-              const r = top[items[0].dataIndex];
-              return [`退款率 ${fmtRate(r.rate)}　GMV ${fmtMoney(r.gmv)}`];
-            }
-          }
-        }
-      },
-      scales: {
-        x: { grid: { color: "#f4f1e9" }, ticks: { color: "#8b8577", font: { size: 10.5 }, callback: v => fmtMoney(v) }, border: { display: false } },
-        y: { grid: { display: false }, ticks: { color: "#4a4741", font: { size: 10.5 } }, border: { color: "#eae6dc" } }
-      }
-    }
+  /* ---- 图1：大类（行李箱 / 包袋 / 达播 / 其他 / 赠品）----
+     达播优先按链接分类单独成类（原本挂在行李箱大类下的达播链接）；
+     其余按商品大类，包袋配件并入包袋，未知大类归「其他」。
+     呈现：发货金额（条形）、仅退款率、退货退款率（新口径 ÷ 发货金额）。 */
+  const CAT_ORDER = ["行李箱", "包袋", "达播", "其他", "赠品"];
+  const catOf = r => {
+    const i = r.info || {};
+    if (i.link === "达播") return "达播";
+    const c = i.cat === "包袋配件" ? "包袋" : i.cat;
+    return CAT_ORDER.includes(c) ? c : "其他";
+  };
+  const catMap = new Map(CAT_ORDER.map(k => [k, { k, gmv: 0, only: 0, ret: 0, ship: 0 }]));
+  rows.forEach(r => {
+    const o = catMap.get(catOf(r));
+    const g = r.gmv || 0, on = r.only || 0, rt = r.ret || 0;
+    o.gmv += g; o.only += on; o.ret += rt; o.ship += g - on;
   });
+  const catList = CAT_ORDER.map(k => catMap.get(k));
+  const catTot = catList.reduce((t, o) => { t.gmv += o.gmv; t.only += o.only; t.ret += o.ret; t.ship += o.ship; return t; },
+    { gmv: 0, only: 0, ret: 0, ship: 0 });
+  const catMax = Math.max(...catList.map(o => o.ship), 0);
+  const catRow = (o, sum) => {
+    const onlyR = o.gmv ? o.only / o.gmv : null;
+    const retR = o.ship ? o.ret / o.ship : null;
+    const bar = sum ? `<div class="cref-track" style="visibility:hidden"></div>`
+      : `<div class="cref-track"><i style="width:${catMax > 0 ? (o.ship / catMax * 100).toFixed(1) : 0}%"></i></div>`;
+    return `<div class="cref-row${sum ? " sum" : ""}">
+      <span class="cref-k">${o.k}</span>
+      <div class="cref-bar">${bar}<span class="cref-amt">${fmtMoney(o.ship)}</span></div>
+      <span class="cref-r only">${fmtRate(onlyR)}</span>
+      <span class="cref-r ret">${fmtRate(retR)}</span>
+    </div>`;
+  };
+  $("#rs-cat").innerHTML = `<div class="cref">
+    <div class="cref-hd"><span>大类</span><span>发货金额</span><span>仅退款率</span><span>退货退款率</span></div>
+    ${catList.map(o => catRow(o, false)).join("")}
+    ${catRow(Object.assign({ k: "合计" }, catTot), true)}
+  </div>`;
 
-  /* ---- 图2：产品线退款率 ---- */
+  /* ---- 图2：产品线退货退款率（退货退款 ÷ 发货金额；虚线=整体，tooltip 带 GSV）---- */
   const byProd = groupRows(rows, r => r.info.prod || "未分类");
   const prodArr = [...byProd.values()].filter(o => o.gmv > 0).sort((a, b) => b.gmv - a.gmv).slice(0, 10);
-  $("#lg-rs-prod").innerHTML = `<span><i style="background:#c9a962"></i>退款率</span>
-    <span><i style="background:#b8442f"></i>整体 ${fmtRate(rate)}</span>
+  const prodRetr = o => (refOK && o.ship ? o.ret / o.ship : null);
+  $("#lg-rs-prod").innerHTML = `<span><i style="background:#c9a962"></i>退货退款率</span>
+    <span><i style="background:#b8442f"></i>整体 ${fmtRate(retrAll)}</span>
     <span style="margin-left:auto;color:var(--faint)">取 GMV 前 10 产品线</span>`;
   mkChart("c-rs-prod", {
     type: "bar",
     data: {
       labels: prodArr.map(o => o.k),
       datasets: [
-        { type: "bar", label: "退款率", data: prodArr.map(o => (o.only + o.ret) / o.gmv * 100), backgroundColor: "#c9a962", maxBarThickness: 34, borderRadius: 2 },
-        { type: "line", label: "整体退款率", data: prodArr.map(() => rate == null ? null : rate * 100), borderColor: "#b8442f", borderDash: [4, 4], borderWidth: 1.4, pointRadius: 0 }
+        { type: "bar", label: "退货退款率", data: prodArr.map(o => { const v = prodRetr(o); return v == null ? null : v * 100; }), backgroundColor: "#c9a962", maxBarThickness: 34, borderRadius: 2 },
+        { type: "line", label: "整体退货退款率", data: prodArr.map(() => retrAll == null ? null : retrAll * 100), borderColor: "#b8442f", borderDash: [4, 4], borderWidth: 1.4, pointRadius: 0 }
       ]
     },
     options: {
@@ -3379,10 +3520,10 @@ function renderRefundSku() {
         legend: { display: false },
         tooltip: {
           ...TT, callbacks: {
-            label: c => c.dataset.type === "line" ? ` 整体 ${c.parsed.y.toFixed(2)}%` : ` 退款率 ${c.parsed.y.toFixed(2)}%`,
+            label: c => c.dataset.type === "line" ? ` 整体 ${c.parsed.y == null ? "—" : c.parsed.y.toFixed(2) + "%"}` : ` 退货退款率 ${c.parsed.y == null ? "—" : c.parsed.y.toFixed(2) + "%"}`,
             afterBody: items => {
               const o = prodArr[items[0].dataIndex];
-              return [`GMV ${fmtMoney(o.gmv)}　退款 ${fmtMoney(o.only + o.ret)}`];
+              return [`GSV ${fmtMoney(o.gmv - o.only - o.ret)}　退货退款 ${fmtMoney(o.ret)}`];
             }
           }
         }
@@ -3404,20 +3545,46 @@ function renderRefundSku() {
   const haySku = r => [r.info.name, r.id, r.info.cat, r.info.prod, r.info.sub, r.info.link].join(" ");
   const SORT_RANK = {
     refund: r => r.refund, gmv: r => r.gmv, only: r => r.only, ret: r => r.ret,
-    rate: r => (r.rate == null ? -1 : r.rate), share: r => r.refund
+    ship: r => r.ship,
+    retr: r => { const v = retrOf(r); return v == null ? -1 : v; },
+    share: r => r.refund,
+    /* 退货退款率对比：与顶部「对比」基准同一窗口的百分点差（pp），可按它排序 */
+    cmp: r => {
+      const b = bMap && bMap.get(r.id);
+      const cur = retrOf(r), bv = bBaseRetr(b);
+      return (cur != null && bv != null) ? cur - bv : null;
+    }
   };
-  const SORT_LABEL = { refund: "退款金额", gmv: "GMV", only: "仅退款", ret: "退货退款", rate: "退款率", share: "退款额占比" };
+  const SORT_LABEL = {
+    refund: "退款金额", gmv: "GMV", only: "仅退款", ret: "退货退款", ship: "发货金额",
+    retr: "退货退款率", share: "退款额占比", cmp: `退货退款率${cmRs.short}`
+  };
 
   const paintRank = () => {
     const view = tfOrder(tRank, tfFilter(tRank, DIM_SKU, ranked, haySku), "refund", SORT_RANK);
     const shown = tRank.size > 0 ? view.slice(0, tRank.size) : view;
     const matched = tfFilter(tRank, DIM_SKU, rows, haySku);   // 合计含零退款商品，与上方 KPI 同分母
     const ft = sumRows(matched);
+    const ftShip = ft.gmv - ft.only;
     const fRefund = ft.only + ft.ret;
+    /* 退货退款率对比列跟随顶部「对比」（环比 / 同比 / 自定义）：基准期按 SKU 重算，
+       基准期无退款明细（如 2024 段）时整列不渲染，与产品页链接明细同一套规则。 */
+    const hasCmp = !!bMap;
+    const nCol = hasCmp ? 10 : 9;
+    const cmpLab = hasCmp ? cmRs.short : "";
+    const cmpCell = r => {
+      if (!hasCmp) return "";
+      const b = bMap.get(r.id), bv = bBaseRetr(b);
+      const tip = cmRs.tip + (bv != null ? `　对比期退货退款率 ${fmtRate(bv)}` : "");
+      return `<td class="num">${ppCell(retrOf(r), bv, tip)}</td>`;
+    };
 
     const head = `<thead><tr><th>商品</th><th>大类 / 产品</th><th>链接分类</th>`
       + tfTh(tRank, "gmv", "GMV") + tfTh(tRank, "only", "仅退款") + tfTh(tRank, "ret", "退货退款")
-      + tfTh(tRank, "rate", "退款率") + tfTh(tRank, "share", "退款额占比") + `</tr></thead>`;
+      + tfTh(tRank, "ship", "发货金额", "GMV−仅退款")
+      + tfTh(tRank, "retr", "退货退款率", "退货退款÷发货")
+      + (hasCmp ? tfTh(tRank, "cmp", `退货退款率${cmpLab}`, `pp · ${cmRs.base.a.slice(2)}~${cmRs.base.b.slice(2)}`) : "")
+      + tfTh(tRank, "share", "退款额占比") + `</tr></thead>`;
 
     const body = shown.map(r => `<tr title="${r.info.name}">
       ${prodCell(r.info, r.id)}
@@ -3426,16 +3593,31 @@ function renderRefundSku() {
       <td class="num">${fmtMoney(r.gmv)}</td>
       <td class="num">${fmtMoney(r.only)}</td>
       <td class="num">${fmtMoney(r.ret)}</td>
-      <td class="num">${fmtRate(r.rate)}</td>
+      <td class="num">${retrOK ? fmtMoney(r.ship) : "—"}</td>
+      <td class="num">${retrTxt(r)}</td>
+      ${cmpCell(r)}
       <td class="num">${fmtRate(pctOf(r.refund, fRefund))}</td></tr>`).join("");
 
-    const empty = view.length ? "" : `<tr><td colspan="8" class="tempty">没有符合条件的商品（表内筛选是在顶部口径之上再收窄，可点「重置」）</td></tr>`;
+    /* 合计行的对比基准：把命中行的基准期 发货金额 / 退货退款 加总后再算退货退款率，不能拿各行的 pp 平均 */
+    let totBase = null;
+    if (hasCmp) {
+      let bs = 0, br = 0, hit = 0;
+      matched.forEach(r => {
+        const b = bMap.get(r.id);
+        if (b) { hit++; bs += b.ship || 0; br += b.ret || 0; }
+      });
+      totBase = (hit && bs) ? br / bs : null;
+    }
+
+    const empty = view.length ? "" : `<tr><td colspan="${nCol}" class="tempty">没有符合条件的商品（表内筛选是在顶部口径之上再收窄，可点「重置」）</td></tr>`;
     const more = (tRank.size > 0 && view.length > tRank.size)
-      ? `<tr><td colspan="8" class="tmore">已显示前 ${tRank.size} 行，共 ${view.length} 款符合条件</td></tr>` : "";
+      ? `<tr><td colspan="${nCol}" class="tmore">已显示前 ${tRank.size} 行，共 ${view.length} 款符合条件</td></tr>` : "";
     const totalRow = matched.length ? `<tr class="total">
         <td>合计<span class="dim" style="margin-left:6px">有退款 ${view.length} 款 / 共 ${matched.length} 款</span></td><td></td><td></td>
         <td class="num">${fmtMoney(ft.gmv)}</td><td class="num">${fmtMoney(ft.only)}</td>
-        <td class="num">${fmtMoney(ft.ret)}</td><td class="num">${fmtRate(pctOf(fRefund, ft.gmv))}</td>
+        <td class="num">${fmtMoney(ft.ret)}</td><td class="num">${retrOK ? fmtMoney(ftShip) : "—"}</td>
+        <td class="num">${retrOK ? fmtRate(pctOf(ft.ret, ftShip)) : "—"}</td>
+        ${hasCmp ? `<td class="num">${ppCell(retrOK ? pctOf(ft.ret, ftShip) : null, totBase, cmRs.tip)}</td>` : ""}
         <td class="num">100.00%</td></tr>` : "";
     $("#tbl-rs-sku").innerHTML = head + `<tbody>${empty || body}${more}${totalRow}</tbody>`;
 
@@ -3456,37 +3638,64 @@ function renderRefundSku() {
   const lineAll = [...byProd.values()].sort((a, b) => (b.only + b.ret) - (a.only + a.ret));
   const lineArr = lineAll.filter(o => !isEmptyAgg(o));
   const hidLine = lineAll.length - lineArr.length;
+  /* 产品线对比基数：用基准期 SKU 明细按产品线重新归组（与本期 groupRows 同口径） */
+  const bLine = bMap ? groupRows([...bMap.values()], r => r.info.prod || "未分类") : null;
+  const hasCmpL = !!bLine && retrOK;
+  const bLineRetr = k => { const b = bLine && bLine.get(k); return bBaseRetr(b); };
   const SORT_LINE = {
-    refund: o => o.only + o.ret, gmv: o => o.gmv,
+    refund: o => o.only + o.ret, gmv: o => o.gmv, ship: o => o.ship,
     rate: o => (o.gmv ? (o.only + o.ret) / o.gmv : -1),
-    share: o => o.only + o.ret, n: o => o.nAct
+    /* 退货退款率 = 退货退款 ÷ 发货金额（GMV − 仅退款），与 KPI 卡 / 大类面板同口径；
+       区间不在单品退款明细覆盖内（2024 段）时给 null，显示「—」而不是 0% */
+    retr: o => (retrOK && o.ship ? o.ret / o.ship : null),
+    /* 退货退款率对比（pp）：与顶部「对比」基准同一窗口，基准按产品线重算 */
+    rc: o => {
+      const cur = retrOK && o.ship ? o.ret / o.ship : null, bv = bLineRetr(o.k);
+      return (cur != null && bv != null) ? cur - bv : null;
+    },
+    share: o => o.only + o.ret
   };
   const paintLine = () => {
     const view = tfOrder(tLine, tfFilter(tLine, [], lineArr, o => o.k), "refund", SORT_LINE);
     const g2 = tfSum(view, o => o.gmv), on2 = tfSum(view, o => o.only), rt2 = tfSum(view, o => o.ret);
-    const rd2 = on2 + rt2, by2 = tfSum(view, o => o.buyers);
+    const sh2 = tfSum(view, o => o.ship);
+    const rd2 = on2 + rt2;
+    /* 合计基准：命中产品线在基准期的 退货退款 / 发货金额 加总后再算率 */
+    let totBase = null;
+    if (hasCmpL) {
+      let br = 0, bs = 0, hit = 0;
+      view.forEach(o => { const b = bLine.get(o.k); if (b) { hit++; br += b.ret || 0; bs += b.ship || 0; } });
+      totBase = (hit && bs) ? br / bs : null;
+    }
+    const nCol = hasCmpL ? 10 : 9;
+    const cmpTipL = o => { const bv = bLineRetr(o.k); return cmRs.tip + (bv != null ? `　对比期退货退款率 ${fmtRate(bv)}` : ""); };
     $("#tbl-rs-line").innerHTML = `<thead><tr><th>产品线</th>`
       + tfTh(tLine, "gmv", "GMV") + tfTh(tLine, "refund", "退款金额") + tfTh(tLine, "", "仅退款")
-      + tfTh(tLine, "", "退货退款") + tfTh(tLine, "rate", "退款率") + tfTh(tLine, "share", "退款额占比")
-      + tfTh(tLine, "", "商品数") + tfTh(tLine, "n", "有销量商品") + tfTh(tLine, "", "客单价") + `</tr></thead><tbody>`
+      + tfTh(tLine, "", "退货退款") + tfTh(tLine, "ship", "发货金额", "GMV−仅退款")
+      + tfTh(tLine, "rate", "退款率")
+      + tfTh(tLine, "retr", "退货退款率", "退货退款÷发货")
+      + (hasCmpL ? tfTh(tLine, "rc", `退货退款率${cmRs.short}`, `pp · ${cmRs.base.a.slice(2)}~${cmRs.base.b.slice(2)}`) : "")
+      + tfTh(tLine, "share", "退款额占比") + `</tr></thead><tbody>`
       + (view.length ? view.map(o => `<tr>
       <td>${o.k}</td>
       <td class="num">${fmtMoney(o.gmv)}</td>
       <td class="num">${fmtMoney(o.only + o.ret)}</td>
       <td class="num">${fmtMoney(o.only)}</td>
       <td class="num">${fmtMoney(o.ret)}</td>
+      <td class="num">${retrOK ? fmtMoney(o.ship) : "—"}</td>
       <td class="num">${fmtRate(pctOf(o.only + o.ret, o.gmv))}</td>
+      <td class="num">${retrOK ? fmtRate(pctOf(o.ret, o.ship)) : "—"}</td>
+      ${hasCmpL ? `<td class="num">${ppCell(retrOK ? pctOf(o.ret, o.ship) : null, bLineRetr(o.k), cmpTipL(o))}</td>` : ""}
       <td class="num">${fmtRate(pctOf(o.only + o.ret, rd2))}</td>
-      <td class="num">${fmtInt(o.n)}</td>
-      <td class="num">${fmtInt(o.nAct)}</td>
-      <td class="num">${o.buyers ? "¥" + Math.round(o.gmv / o.buyers).toLocaleString("zh-CN") : "—"}</td>
-    </tr>`).join("") : `<tr><td colspan="10" class="tempty">没有符合条件的产品线</td></tr>`)
+    </tr>`).join("") : `<tr><td colspan="${nCol}" class="tempty">没有符合条件的产品线</td></tr>`)
       + `<tr class="total"><td>合计<span class="dim" style="margin-left:6px">${view.length} 条产品线</span></td>
       <td class="num">${fmtMoney(g2)}</td><td class="num">${fmtMoney(rd2)}</td>
       <td class="num">${fmtMoney(on2)}</td><td class="num">${fmtMoney(rt2)}</td>
-      <td class="num">${fmtRate(pctOf(rd2, g2))}</td><td class="num">100.00%</td>
-      <td class="num">${fmtInt(tfSum(view, o => o.n))}</td><td class="num">${fmtInt(tfSum(view, o => o.nAct))}</td>
-      <td class="num">${by2 ? "¥" + Math.round(g2 / by2).toLocaleString("zh-CN") : "—"}</td></tr></tbody>`;
+      <td class="num">${retrOK ? fmtMoney(sh2) : "—"}</td>
+      <td class="num">${fmtRate(pctOf(rd2, g2))}</td>
+      <td class="num">${retrOK ? fmtRate(pctOf(rt2, sh2)) : "—"}</td>
+      ${hasCmpL ? `<td class="num">${ppCell(retrOK ? pctOf(rt2, sh2) : null, totBase, cmRs.tip)}</td>` : ""}
+      <td class="num">100.00%</td></tr></tbody>`;
     tfNote("#rs-line-hint", (tfOn(tLine) ? `筛选后 <b>${view.length}</b> 条 / 共 ${lineArr.length} 条产品线`
       : `按退款金额降序，${lineArr.length} 条产品线`) + (hidLine ? `　·　另有 ${hidLine} 条区间内零数据的产品线已隐藏` : ""));
   };
@@ -3620,7 +3829,7 @@ function renderProduct() {
             afterBody: items => {
               const o = topLine[items[0].dataIndex];
               return [`占比 ${fmtRate(pctOf(o.ship, ship))}　投放 ${adOK ? fmtMoney(o.spend) : "—"}`,
-                `GMV ${fmtMoney(o.gmv)}　退款率 ${refOK ? fmtRate(pctOf(o.only + o.ret, o.gmv)) : "—"}`];
+                `GMV ${fmtMoney(o.gmv)}　退货退款率 ${refOK ? fmtRate(pctOf(o.ret, o.ship)) : "—"}`];
             }
           }
         }
@@ -3939,7 +4148,7 @@ function renderProduct() {
   /* 产品线汇总（表内筛选：关键词 / 达播 / 表头排序） */
   const SORT_PDL = {
     ship: o => o.ship, spend: o => o.spend, gmv: o => o.gmv, uv: o => o.uv,
-    rate: o => (o.gmv ? (o.only + o.ret) / o.gmv : null),
+    rate: o => (refOK && o.ship ? o.ret / o.ship : null),   // 12-22 退货退款率 = 退货退款 ÷ 发货金额
     dabo: o => (o.gmv ? o.gmvDabo / o.gmv : null)
   };
   /* 产品线自定义筛选（多选，面板内自带全选 / 重置）：原来只有关键词框带原生 datalist，
@@ -3964,11 +4173,12 @@ function renderProduct() {
     const v = k => tfSum(view, o => o[k]);
     const vShip = v("ship"), vGMV = v("gmv"), vSpend = v("spend"), vUV = v("uv"), vBuy = v("buyers");
     const vRef = tfSum(view, o => o.only + o.ret);
+    const vRet = tfSum(view, o => o.ret);
     const head = `<thead><tr><th>大类</th><th>产品线</th>`
       + tfTh(tPdLine, "ship", "发货金额") + tfTh(tPdLine, "", "发货占比", "÷ 合计") + tfTh(tPdLine, "gmv", "GMV")
       + tfTh(tPdLine, "spend", "投放金额") + tfTh(tPdLine, "", "投放占发货") + tfTh(tPdLine, "", "投放占 GMV")
       + tfTh(tPdLine, "uv", "UV") + tfTh(tPdLine, "", "CR") + tfTh(tPdLine, "", "客单价")
-      + tfTh(tPdLine, "rate", "退款率") + (hasDabo ? tfTh(tPdLine, "dabo", "达播占比", "÷ 行GMV") : "")
+      + tfTh(tPdLine, "rate", "退货退款率", "退货退款÷发货") + (hasDabo ? tfTh(tPdLine, "dabo", "达播占比", "÷ 行GMV") : "")
       + tfTh(tPdLine, "", "商品数") + `</tr></thead>`;
     /* 大类列只在该大类第一行显示，并带上本组小计（条数 / 占发货比） */
     const cStat = new Map();
@@ -3996,7 +4206,7 @@ function renderProduct() {
         <td class="num">${uvTxt(o)}</td>
         <td class="num">${crTxt(o)}</td>
         <td class="num">${o.buyers ? "¥" + Math.round(o.gmv / o.buyers).toLocaleString("zh-CN") : "—"}</td>
-        <td class="num">${refOK ? fmtRate(pctOf(o.only + o.ret, o.gmv)) : "—"}</td>${hasDabo ? `<td class="num">${fmtRate(pctOf(o.gmvDabo, o.gmv))}</td>` : ""}
+        <td class="num">${refOK ? fmtRate(pctOf(o.ret, o.ship)) : "—"}</td>${hasDabo ? `<td class="num">${fmtRate(pctOf(o.gmvDabo, o.gmv))}</td>` : ""}
         <td class="num">${fmtInt(o.nAct)}</td></tr>`;
     };
     /* 大类小计行：原来只在首行写「10 条 · 占发货 74%」，看得到占比看不到金额。
@@ -4034,7 +4244,7 @@ function renderProduct() {
         <td class="num">${hasUv ? fmtInt(a.uv) : "—"}</td>
         <td class="num">${hasUv && a.uv ? fmtRate(pctOf(a.buyers, a.uv)) : "—"}</td>
         <td class="num">${a.buyers ? "¥" + Math.round(a.gmv / a.buyers).toLocaleString("zh-CN") : "—"}</td>
-        <td class="num">${refOK ? fmtRate(pctOf(a.only + a.ret, a.gmv)) : "—"}</td>${hasDabo ? `<td class="num">${fmtRate(pctOf(a.gmvDabo, a.gmv))}</td>` : ""}
+        <td class="num">${refOK ? fmtRate(pctOf(a.ret, a.ship)) : "—"}</td>${hasDabo ? `<td class="num">${fmtRate(pctOf(a.gmvDabo, a.gmv))}</td>` : ""}
         <td class="num">${fmtInt(a.nAct)}</td></tr>`;
     };
     const showSub = st.catSum !== false;
@@ -4052,7 +4262,7 @@ function renderProduct() {
       <td class="num">${adOK ? fmtRate(pctOf(vSpend, vShip)) : "—"}</td><td class="num">${adOK ? fmtRate(pctOf(vSpend, vGMV)) : "—"}</td>
       <td class="num">${uvTotTxt(view, vUV)}</td><td class="num">${crTotTxt(view, vBuy, vUV)}</td>
       <td class="num">${vBuy ? "¥" + Math.round(vGMV / vBuy).toLocaleString("zh-CN") : "—"}</td>
-      <td class="num">${refOK ? fmtRate(pctOf(vRef, vGMV)) : "—"}</td>${hasDabo ? `<td class="num">${fmtRate(pctOf(tfSum(view, o => o.gmvDabo), vGMV))}</td>` : ""}
+      <td class="num">${refOK ? fmtRate(pctOf(vRet, vShip)) : "—"}</td>${hasDabo ? `<td class="num">${fmtRate(pctOf(tfSum(view, o => o.gmvDabo), vGMV))}</td>` : ""}
       <td class="num">${fmtInt(tfSum(view, o => o.nAct))}</td></tr>`;
     $("#tbl-pd-line").innerHTML = head + `<tbody>${view.length ? body + totRow
       : `<tr><td colspan="${cols}" class="tempty">没有符合条件的产品线</td></tr>`}</tbody>`;
@@ -4135,6 +4345,15 @@ function renderAd() {
   }
   const shop = aggRange(DIDX[from], DIDX[to]);
   const days = diffDays(from, to) + 1;
+  /* 12-18：投放页 ROI / 费用率 用 GSV 口径；单品排行的退款率列改「发货退款率」
+     = 退货退款 ÷ 发货金额（GMV − 仅退款），见 srefOf。
+     单品 GSV = GMV − 仅退款 − 退货退款；退款明细源（单品退款）2025-01 起才有，
+     2024 段或超出覆盖范围时整段给「—」，不拿 0 冒充。 */
+  const refOK = covOk("refund", from, to);
+  const gsvOf = r => (refOK ? r.gmv - r.only - r.ret : null);
+  const shopGsv = (refOK && shop.GSV != null) ? shop.GSV : null;
+  /* 除法守卫：分子为 null 不能走 null / x = 0，必须回 null → 渲染「—」 */
+  const divOf = (a, b) => (a != null && b ? a / b : null);
 
   /* 单品投放（KPI 与表格共用） */
   DIM = {};
@@ -4142,17 +4361,53 @@ function renderAd() {
   const skuTop = skuR.slice(0, 20);
   const totCh = spend, totBase = shop.推广花费, totSku = skuR.reduce((a, r) => a + r.spend, 0);
 
+  /* 对比基准：顶部「对比」（环比 / 同比 / 自定义）驱动 6 张 KPI 徽章；
+     对比期按同一套渠道筛选（chOk）与单品归集重算，投放源不覆盖的区间（如 2024）给 null → 徽章「—」。 */
+  const pcAd = periodCompare(KEY);
+  const cmAd = cmpMeta(KEY, pcAd);
+  const adHd = document.getElementById("kpihd-ad");
+  if (adHd) adHd.innerHTML = `<span class="kh-l">核心指标</span>${cmAd.tag}`;
+  const adB = (() => {
+    if (!cmAd.base || !covOk("ad", cmAd.base.a, cmAd.base.b)) return null;
+    const a = cmAd.base.a, b = cmAd.base.b;
+    let s2 = 0, g2 = 0, i2 = 0, c2 = 0;
+    for (const x of D.ad.channel) {
+      const dt = DATES[x[0]];
+      if (dt < a || dt > b || !chOk(x[1])) continue;
+      s2 += x[2] || 0; g2 += x[3] || 0; i2 += x[4] || 0; c2 += x[5] || 0;
+    }
+    const nSku = skuRows(skuAgg(a, b, true)).filter(r => r.spend > 0).length;
+    /* 对比期 GSV：仅在退款明细源完整覆盖对比期时才算（2024 月报没有） */
+    const bRef = covOk("refund", a, b);
+    const bShop = bRef ? aggRange(DIDX[a], DIDX[b]) : null;
+    const bGsv = (bShop && bShop.GSV != null) ? bShop.GSV : null;
+    return { spend: s2, agmv: g2, roi: pctOf(g2, s2), gsv: bGsv, roiAll: divOf(bGsv, s2),
+      cpc: c2 ? s2 / c2 : null, cpm: i2 ? s2 / i2 * 1000 : null, nSku };
+  })();
+  const adBadge = (v, pick) => yoyCell(v, adB ? pick(adB) : null, cmAd.tip);
+  const curROI = pctOf(agmv, spend);                          // ROI（平台归因）= 广告成交 ÷ 花费
+  const curROIAll = divOf(shopGsv, spend);                    // 全店 ROI = 全店 GSV ÷ 花费
+  const curFee = divOf(spend, shopGsv);                       // 费用率 = 花费 ÷ 全店 GSV
+  const curCPC = (spend && clk) ? spend / clk : null;
+  const curCPM = imp ? spend / imp * 1000 : null;
+
   $("#kpi-ad").innerHTML = adOK ? [
-    kpiCard("推广花费", fmtMoney(spend), `日均 ${fmtMoney(spend / days)}　占店铺 GMV ${fmtRate(pctOf(spend, shop.GMV))}`),
-    kpiCard("广告成交金额", fmtMoney(agmv), `占店铺 GMV ${fmtRate(pctOf(agmv, shop.GMV))}`),
-    kpiCard("ROAS（平台归因）", fmtX(pctOf(agmv, spend)), `全店 ROAS ${fmtX(pctOf(shop.GMV, spend))}`),
-    kpiCard("CPC 平均点击花费", spend && clk ? "¥" + (spend / clk).toFixed(2) : "—", `CTR ${fmtRate(pctOf(clk, imp))}　点击 ${fmtInt(clk)}`),
-    kpiCard("CPM 千次展现", imp ? "¥" + (spend / imp * 1000).toFixed(2) : "—", `曝光 ${fmtInt(imp)}`),
-    kpiCard("投放商品数", fmtInt(skuR.length), `渠道 ${fmtInt(byCh.size)} 个　区间 ${days} 天`)
+    kpiCard("推广花费", fmtMoney(spend), `日均 ${fmtMoney(spend / days)}　占 GSV ${fmtRate(curFee)}`,
+      adBadge(spend, b => b.spend)),
+    kpiCard("广告成交金额", fmtMoney(agmv), `占店铺 GMV ${fmtRate(pctOf(agmv, shop.GMV))}`,
+      adBadge(agmv, b => b.agmv)),
+    kpiCard("ROI（平台归因）", fmtX(curROI), `全店 ROI ${fmtX(curROIAll)}（GSV ÷ 花费）`,
+      adBadge(curROI, b => b.roi)),
+    kpiCard("CPC 平均点击花费", curCPC == null ? "—" : "¥" + curCPC.toFixed(2), `CTR ${fmtRate(pctOf(clk, imp))}　点击 ${fmtInt(clk)}`,
+      adBadge(curCPC, b => b.cpc)),
+    kpiCard("CPM 千次展现", curCPM == null ? "—" : "¥" + curCPM.toFixed(2), `曝光 ${fmtInt(imp)}`,
+      adBadge(curCPM, b => b.cpm)),
+    kpiCard("投放商品数", fmtInt(skuR.length), `渠道 ${fmtInt(byCh.size)} 个　区间 ${days} 天`,
+      adBadge(skuR.length, b => b.nSku))
   ].join("") : [
     kpiCard("推广花费", "—", `投放源始于 ${covFrom("ad")}`),
     kpiCard("广告成交金额", "—", "本区间无投放数据"),
-    kpiCard("ROAS（平台归因）", "—", `店铺 GMV ${fmtMoney(shop.GMV)}（店铺源有该区间）`),
+    kpiCard("ROI（平台归因）", "—", `全店 GSV ${fmtMoney(shopGsv)}（店铺源有该区间）`),
     kpiCard("CPC 平均点击花费", "—", "—"),
     kpiCard("CPM 千次展现", "—", "—"),
     kpiCard("投放商品数", "—", `区间 ${days} 天`)
@@ -4164,7 +4419,7 @@ function renderAd() {
   const gmArr = gs.map(g => { let s2 = 0; for (let i = g.i0; i <= g.i1; i++) { const d = dayMap.get(DATES[i]); if (d) s2 += d.gmv; } return s2; });
   $("#lg-ad-trend").innerHTML = `<span><i style="background:#c9a962"></i>花费</span>
     <span><i style="background:#2f2c26"></i>广告成交</span>
-    <span><i style="background:#b8442f"></i>ROAS</span>
+    <span><i style="background:#b8442f"></i>ROI</span>
     <span style="margin-left:auto;color:var(--faint)">${gs.length} 个${st.grain === "day" ? "日" : st.grain === "week" ? "周" : "月"}点</span>`;
   mkChart("c-ad-trend", {
     type: "bar",
@@ -4174,7 +4429,7 @@ function renderAd() {
         { type: "bar", label: "花费", data: spArr, backgroundColor: "#c9a962", maxBarThickness: 22, borderRadius: 2, yAxisID: "y" },
         { type: "bar", label: "广告成交", data: gmArr, backgroundColor: "#2f2c26", maxBarThickness: 22, borderRadius: 2, yAxisID: "y" },
         {
-          type: "line", label: "ROAS", yAxisID: "y1",
+          type: "line", label: "ROI", yAxisID: "y1",
           data: gs.map((g, i) => spArr[i] ? gmArr[i] / spArr[i] : null),
           borderColor: "#b8442f", backgroundColor: "transparent", borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 3, tension: .25
         }
@@ -4187,8 +4442,8 @@ function renderAd() {
         legend: { display: false },
         tooltip: {
           ...TT, callbacks: {
-            label: c => c.dataset.label === "ROAS"
-              ? ` ROAS ${c.parsed.y == null ? "—" : c.parsed.y.toFixed(2) + "x"}`
+            label: c => c.dataset.label === "ROI"
+              ? ` ROI ${c.parsed.y == null ? "—" : c.parsed.y.toFixed(2) + "x"}`
               : ` ${c.dataset.label}  ${fmtMoney(c.parsed.y)}`
           }
         }
@@ -4223,7 +4478,7 @@ function renderAd() {
             label: c => ` ${c.dataset.label}  ${fmtMoney(c.parsed.y)}`,
             afterBody: items => {
               const o = chArr[items[0].dataIndex];
-              return [`ROAS ${pctOf(o.gmv, o.spend) == null ? "—" : (o.gmv / o.spend).toFixed(2) + "x"}　CTR ${fmtRate(pctOf(o.clk, o.imp))}`];
+              return [`ROI ${pctOf(o.gmv, o.spend) == null ? "—" : (o.gmv / o.spend).toFixed(2) + "x"}　CTR ${fmtRate(pctOf(o.clk, o.imp))}`];
             }
           }
         }
@@ -4244,7 +4499,7 @@ function renderAd() {
     const i2 = tfSum(view, o => o.imp), c2 = tfSum(view, o => o.clk);
     const head = `<thead><tr><th>渠道</th>`
       + tfTh(tAdCh, "spend", "花费") + tfTh(tAdCh, "", "花费占比") + tfTh(tAdCh, "gmv", "广告成交")
-      + tfTh(tAdCh, "roas", "ROAS") + tfTh(tAdCh, "imp", "曝光") + tfTh(tAdCh, "clk", "点击")
+      + tfTh(tAdCh, "roas", "ROI") + tfTh(tAdCh, "imp", "曝光") + tfTh(tAdCh, "clk", "点击")
       + tfTh(tAdCh, "ctr", "CTR") + tfTh(tAdCh, "cpc", "CPC") + tfTh(tAdCh, "", "CPM") + `</tr></thead>`;
     const body = view.map(o => `<tr><td>${o.k}</td>
       <td class="num">${fmtMoney(o.spend)}</td>
@@ -4263,11 +4518,12 @@ function renderAd() {
       <td class="num">${fmtRate(pctOf(c2, i2))}</td>
       <td class="num">${c2 ? "¥" + (s2 / c2).toFixed(2) : "—"}</td>
       <td class="num">${i2 ? "¥" + (s2 / i2 * 1000).toFixed(2) : "—"}</td></tr>`;
-    $("#tbl-ad-ch").innerHTML = head + `<tbody>${view.length ? body + totRow
+    /* 合计行放在明细上方（12-18 老大要求）：长表不用下翻到底才看得到汇总 */
+    $("#tbl-ad-ch").innerHTML = head + `<tbody>${view.length ? totRow + body
       : `<tr><td colspan="10" class="tempty">${adOK ? "没有符合条件的渠道" : "本区间无投放数据（投放源始于 " + covFrom("ad") + "）"}</td></tr>`}</tbody>`;
     tfNote("#ad-ch-hint", tfOn(tAdCh)
       ? `筛选后 <b>${view.length}</b> / ${chArr.length} 个渠道，占比与合计按筛选后重算`
-      : "ROAS = 广告成交金额 ÷ 花费");
+      : "ROI = 广告成交金额 ÷ 花费");
   };
   const tAdCh = tfBar({ host: "#tb-ad-ch", page: KEY, ns: "cha", tableSel: "#tbl-ad-ch",
     dims: [], defSort: "spend", ph: "搜索渠道名", paint: paintAdCh });
@@ -4280,44 +4536,65 @@ function renderAd() {
     { key: "prods", label: "产品线", options: ddAd[1].options, get: r => r.info.prod },
     { key: "links", label: "链接分类", options: ddAd[2].options, get: r => r.info.link }
   ];
+  /* 12-18 口径调整：ROAS → ROI；全店 ROI / 费用率 用 GSV（= GMV − 仅退款 − 退货退款）；
+     退款率列改「发货退款率」= 退货退款 ÷ 发货金额（GMV − 仅退款），口径同渠道明细/业绩达成，
+     不再用（仅退款+退货退款）÷ GSV（GSV 已扣退款，会算出 >100%）。
+     排序键名沿用 roas / roasAll / rate（localStorage 里老的排序态不失效），只是展示/公式换新。 */
+  const srefOf = r => (refOK ? divOf(r.ret, r.ship) : null);
   const SORT_ADSKU = {
     spend: r => r.spend, adgmv: r => r.adgmv, gmv: r => r.gmv,
-    roas: r => pctOf(r.adgmv, r.spend), roasAll: r => pctOf(r.gmv, r.spend),
-    fee: r => pctOf(r.spend, r.gmv), rate: r => r.rate
+    gsv: r => gsvOf(r),
+    roas: r => pctOf(r.adgmv, r.spend),
+    roasAll: r => divOf(gsvOf(r), r.spend),
+    fee: r => divOf(r.spend, gsvOf(r)),
+    rate: r => srefOf(r)
   };
   const paintAdSku = () => {
     const view = tfOrder(tAdSku, tfFilter(tAdSku, DIM_ADSKU, skuR,
       r => [r.info.name, r.id, r.info.cat, r.info.prod, r.info.sub, r.info.link].join(" ")), "spend", SORT_ADSKU);
     const shown = tAdSku.size > 0 ? view.slice(0, tAdSku.size) : view;
     const ts = tfSum(view, r => r.spend), ta = tfSum(view, r => r.adgmv);
-    const tg = tfSum(view, r => r.gmv), trf = tfSum(view, r => r.refund);
+    const tg = tfSum(view, r => r.gmv), tonly = tfSum(view, r => r.only), tret = tfSum(view, r => r.ret);
+    const tgsv = refOK ? tg - tonly - tret : null;
+    const tship = refOK ? tg - tonly : null;           // 发货金额 = GMV − 仅退款
+    const tsref = refOK ? divOf(tret, tship) : null;   // 发货退款率 = 退货退款 ÷ 发货金额
     const head = `<thead><tr><th>商品</th><th>产品线</th>`
       + tfTh(tAdSku, "spend", "花费") + tfTh(tAdSku, "adgmv", "广告成交")
-      + tfTh(tAdSku, "roas", "ROAS 平台") + tfTh(tAdSku, "gmv", "全店 GMV")
-      + tfTh(tAdSku, "roasAll", "ROAS 全店") + tfTh(tAdSku, "fee", "费用率")
-      + tfTh(tAdSku, "rate", "退款率") + `</tr></thead>`;
-    const body = shown.map(r => `<tr title="${r.info.name}">
+      + tfTh(tAdSku, "roas", "ROI 平台") + tfTh(tAdSku, "gmv", "全店 GMV")
+      + tfTh(tAdSku, "gsv", "全店 GSV", "GMV−退款")
+      + tfTh(tAdSku, "roasAll", "ROI 全店", "GSV÷花费") + tfTh(tAdSku, "fee", "费用率", "花费÷GSV")
+      + tfTh(tAdSku, "rate", "发货退款率", "退货退款÷发货金额") + `</tr></thead>`;
+    const body = shown.map(r => {
+      const g = gsvOf(r);
+      return `<tr title="${r.info.name}">
       ${prodCell(r.info, r.id)}
       <td>${r.info.prod || "—"}</td>
       <td class="num">${fmtMoney(r.spend)}</td>
       <td class="num">${fmtMoney(r.adgmv)}</td>
       <td class="num">${fmtX(pctOf(r.adgmv, r.spend))}</td>
       <td class="num">${fmtMoney(r.gmv)}</td>
-      <td class="num">${fmtX(pctOf(r.gmv, r.spend))}</td>
-      <td class="num">${fmtRate(pctOf(r.spend, r.gmv))}</td>
-      <td class="num">${fmtRate(r.rate)}</td></tr>`).join("");
+      <td class="num">${g == null ? "—" : fmtMoney(g)}</td>
+      <td class="num">${g == null ? "—" : fmtX(divOf(g, r.spend))}</td>
+      <td class="num">${g == null ? "—" : fmtRate(divOf(r.spend, g))}</td>
+      <td class="num">${fmtRate(srefOf(r))}</td></tr>`;
+    }).join("");
     const more = (tAdSku.size > 0 && view.length > tAdSku.size)
-      ? `<tr><td colspan="9" class="tmore">已显示前 ${tAdSku.size} 行，共 ${view.length} 款符合条件</td></tr>` : "";
+      ? `<tr><td colspan="10" class="tmore">已显示前 ${tAdSku.size} 行，共 ${view.length} 款符合条件</td></tr>` : "";
     const totRow = `<tr class="total"><td>合计<span class="dim" style="margin-left:6px">${view.length} 款投放商品</span></td><td></td>
       <td class="num">${fmtMoney(ts)}</td><td class="num">${fmtMoney(ta)}</td>
       <td class="num">${fmtX(pctOf(ta, ts))}</td><td class="num">${fmtMoney(tg)}</td>
-      <td class="num">${fmtX(pctOf(tg, ts))}</td>
-      <td class="num">${fmtRate(pctOf(ts, tg))}</td><td class="num">${fmtRate(pctOf(trf, tg))}</td></tr>`;
-    $("#tbl-ad-sku").innerHTML = head + `<tbody>${view.length ? body + more + totRow
-      : `<tr><td colspan="9" class="tempty">没有符合条件的投放商品</td></tr>`}</tbody>`;
+      <td class="num">${tgsv == null ? "—" : fmtMoney(tgsv)}</td>
+      <td class="num">${tgsv == null ? "—" : fmtX(divOf(tgsv, ts))}</td>
+      <td class="num">${tgsv == null ? "—" : fmtRate(divOf(ts, tgsv))}</td>
+      <td class="num">${fmtRate(tsref)}</td></tr>`;
+    /* 合计行放在明细上方（12-18 老大要求）：100 行长表不用下翻到底才看到汇总 */
+    $("#tbl-ad-sku").innerHTML = head + `<tbody>${view.length ? totRow + body + more
+      : `<tr><td colspan="10" class="tempty">没有符合条件的投放商品</td></tr>`}</tbody>`;
     tfNote("#ad-sku-hint", tfOn(tAdSku)
       ? `筛选后 <b>${view.length}</b> / ${skuR.length} 款投放商品，合计按筛选后重算`
-      : `按花费降序，最多 ${tAdSku.size > 0 ? tAdSku.size : "全部"} 行；同时给平台归因 ROAS 与全店 ROAS`);
+      : refOK
+        ? `按花费降序，最多 ${tAdSku.size > 0 ? tAdSku.size : "全部"} 行；平台 ROI = 广告成交 ÷ 花费，全店 ROI = GSV ÷ 花费，费用率 = 花费 ÷ GSV，发货退款率 = 退货退款 ÷ 发货金额（GMV − 仅退款）`
+        : `按花费降序，最多 ${tAdSku.size > 0 ? tAdSku.size : "全部"} 行；本区间无退款明细（退款源始于 ${covFrom("refund")}），GSV / 全店 ROI / 费用率 / 发货退款率显示「—」`);
   };
   const tAdSku = tfBar({ host: "#tb-ad-sku", page: KEY, ns: "sku", tableSel: "#tbl-ad-sku",
     dims: DIM_ADSKU, sizes: [20, 50, 100, 0], defSize: 20, defSort: "spend",
@@ -4327,7 +4604,7 @@ function renderAd() {
   /* 花费对齐说明按区间生成：2024 段投放源为空，不能写成「完全一致」 */
   const dSpend = (totBase == null) ? null : totCh - totBase;
   const spendNote = !adOK
-    ? `投放源始于 ${covFrom("ad")}，本区间没有投放明细；基础源「推广花费」本区间为 <b>${fmtMoney(totBase)}</b>（月报口径），要看这一年的费用率与 ROI 请用「业绩达成」页。`
+    ? `投放源始于 ${covFrom("ad")}，本区间没有投放明细；基础源「推广花费」本区间为 <b>${fmtMoney(totBase)}</b>（月报口径）。`
     : (dSpend != null && Math.abs(dSpend) < 1
       ? `补入无届历史分日源后，渠道级花费与基础源「推广花费」<b>完全一致</b>：本区间 ${fmtMoney(totCh)} 对 ${fmtMoney(totBase)}，差 ${Math.abs(dSpend).toFixed(2)} 元。` +
         (totCh - totSku > 1
@@ -4343,10 +4620,11 @@ const RENDER = { achieve: renderAchieve, refund: renderRefund, channel: renderCh
   "refund-sku": renderRefundSku, product: renderProduct, ad: renderAd };
 
 /* ------- 导航页序（数组顺序＝导航顺序）-------
-   12-09 按老大要求暂收窄为三页（业绩达成 / 二级渠道流量 / 产品数据），
-   退款数透、单品退款、投放效率待确认后再放开 —— 把对应 key 按业务顺序插回数组即可，
-   六页渲染代码一直都在，不用改别处。`go()` / `hashchange` / `boot()` 三处都读它，改地址也进不来。 */
-const SHOW_PAGES = ["achieve", "channel", "product"];
+   12-09 曾按老大要求暂收窄为三页（业绩达成 / 二级渠道流量 / 产品数据）；
+   12-17 老大说「另外 3 个板块也加进来」，按原业务顺序放回六页：
+   业绩达成 → 退款数透 → 二级渠道流量 → 单品退款 → 产品数据 → 投放效率。
+   `go()` / `hashchange` / `boot()` 三处都读它，改这里即可。 */
+const SHOW_PAGES = ["achieve", "refund", "channel", "refund-sku", "product", "ad"];
 
 function buildNav() {
   const nav = $("#nav");
@@ -4416,6 +4694,8 @@ function kpiSection(page, hostId, items, opt) {
     host.parentNode.insertBefore(wrap, host);
   }
 
+  /* 勾选变化后通知页面（如业绩达成：下方分期明细的列要跟着已选指标联动） */
+  const notify = () => { if (typeof opt.onChange === "function") { try { opt.onChange(); } catch (e) {} } };
   const paint = () => {
     const on = items.filter(i => st.kpiOn.includes(i.k));
     const view = st.kpiCat || "all";
@@ -4467,7 +4747,7 @@ function kpiSection(page, hostId, items, opt) {
       </div>
       <div class="kpp-foot">
         <span class="kpp-n">已选 <b>${st.kpiOn.length}</b> / ${items.length} 项</span>
-        <span>未勾选的指标不显示卡片，数据仍在下方明细表里</span>
+        <span>${opt.uncheckedNote || "未勾选的指标不显示卡片，数据仍在下方明细表里"}</span>
         <button type="button" class="kpp-r" data-act="def" style="margin-left:auto">恢复默认</button>
       </div>
     </div>`;
@@ -4493,7 +4773,8 @@ function kpiSection(page, hostId, items, opt) {
           ? st.kpiOn.filter(x => x !== k)
           : keys.filter(x => st.kpiOn.includes(x) || x === k);
         if (st.kpiOn.length === 1) st.kpiCat = "all";
-        saveState(page); paint();
+        saveState(page); paint(); notify();
+        try { buildKpiStrips(); } catch (e) {}
       };
     });
     const allCk = wrap.querySelector('input[data-act="allck"]');
@@ -4501,11 +4782,13 @@ function kpiSection(page, hostId, items, opt) {
       /* 取消全选只留第一项：这个区域不能一张卡都没有 */
       st.kpiOn = allCk.checked ? keys.slice() : keys.slice(0, 1);
       st.kpiCat = "all";
-      saveState(page); paint();
+      saveState(page); paint(); notify();
+      try { buildKpiStrips(); } catch (e) {}
     };
     wrap.querySelector('[data-act="def"]').onclick = () => {
       st.kpiOn = def.slice(); st.kpiCat = "all";
-      saveState(page); paint();
+      saveState(page); paint(); notify();
+      try { buildKpiStrips(); } catch (e) {}
     };
     /* 空态的「加入该类」按钮在卡片容器里，不在 wrap 里 */
     const addBtn = host.querySelector("[data-add]");
@@ -4513,7 +4796,8 @@ function kpiSection(page, hostId, items, opt) {
       addBtn.onclick = () => {
         const gk = items.filter(i => i.cat === addBtn.dataset.add).map(i => i.k);
         st.kpiOn = keys.filter(k => st.kpiOn.includes(k) || gk.includes(k));
-        saveState(page); paint();
+        saveState(page); paint(); notify();
+        try { buildKpiStrips(); } catch (e) {}
       };
     }
   };
@@ -4720,7 +5004,11 @@ function exportTablePng(tbl, opt) {
     const isSub = tr.classList.contains("sub") || tr.classList.contains("sub-cat")
       || tr.classList.contains("sub3") || tr.classList.contains("s3") || tr.classList.contains("s3hd");
     const isLv1 = tr.classList.contains("lv1");
-    if (isTotal) { g.fillStyle = "#faf8f3"; g.fillRect(0, y, W, rh); }
+    if (isTotal) {
+      g.fillStyle = "#f7f1e2"; g.fillRect(0, y, W, rh);
+      g.fillStyle = "#c9a962"; g.fillRect(0, y, W, 2);
+      g.fillStyle = "#e3d7ba"; g.fillRect(0, y + rh - 1, W, 1);
+    }
     else if (isSub) { g.fillStyle = "#fdfcf8"; g.fillRect(0, y, W, rh); }
     else if (ri % 2) { g.fillStyle = "#fefdfa"; g.fillRect(0, y, W, rh); }
     if (isLv1) { g.fillStyle = "#c9a962"; g.fillRect(0, y, 2.5, rh); }
@@ -4730,22 +5018,25 @@ function exportTablePng(tbl, opt) {
       const cs = getComputedStyle(td);
       const bold = isTotal || isSub || isLv1 || +cs.fontWeight >= 500;
       /* 汇总行分级：产品线汇总 600、大类汇总 700，和页面上一致，导出图里也分得出层级 */
-      const wgt = tr.classList.contains("sub-cat") ? "700 " : (isSub ? "600 " : (bold ? "500 " : ""));
+      const wgt = tr.classList.contains("sub-cat") ? "700 " : (isTotal ? "600 " : (isSub ? "600 " : (bold ? "500 " : "")));
       g.font = `${wgt}${fs}px ${FONT}`;
       /* 涨跌色要跟着进图：canvas 不认 CSS，原来的写法把所有单元格涂成同一个深灰，
          导出的表就看不到红涨绿跌。这里取单元格内 yoy 块的实际颜色。 */
       const yoyEl = td.querySelector(".yoy.up, .yoy.down");
       g.fillStyle = yoyEl ? getComputedStyle(yoyEl).color
         : (isTotal ? "#1c1b18" : "#4a4741");
-      const txt = _fitText(g, (td.innerText || "").replace(/\s*\n\s*/g, " · ").trim(), widths[ci] - 12);
+      const ind = (isTotal && ci === 0) ? 9 : 0;
+      const txt = _fitText(g, (td.innerText || "").replace(/\s*\n\s*/g, " · ").trim(), widths[ci] - 12 - ind);
       const al = cs.textAlign;
       g.textAlign = al === "right" ? "right" : al === "center" ? "center" : "left";
       const x = al === "right" ? xs[ci] + widths[ci] - 6 : al === "center" ? xs[ci] + widths[ci] / 2 : xs[ci] + 6;
-      g.fillText(txt, x, y + rh / 2 + 0.5);
+      if (isTotal && ci === 0) {
+        g.save(); g.fillStyle = "#c9a962"; g.fillRect(x, y + rh / 2 - 6, 3, 12); g.restore();
+        g.fillText(txt, x + 9, y + rh / 2 + 0.5);
+      } else g.fillText(txt, x, y + rh / 2 + 0.5);
     });
     g.textAlign = "left";
-    g.fillStyle = "#f4f1e9";
-    g.fillRect(padX, y + rh - 1, totalW, 1);
+    if (!isTotal) { g.fillStyle = "#f4f1e9"; g.fillRect(padX, y + rh - 1, totalW, 1); }
     y += rh;
   });
 
@@ -4784,6 +5075,18 @@ function cmpBaseOf(page, pc) {
     return { a, b, o: aggRange(DIDX[a], DIDX[b]), lab: "自定义区间" };
   }
   return pc.mom ? { a: pc.mFrom, b: pc.mTo, o: pc.mom, lab: "上一周期" } : null;
+}
+/* 顶部「对比」基准 → 页面 KPI 用的一套口径（名称 / 简称 / 悬停提示 / 对比基准标签）。
+   退款数透、单品退款、投放效率三页共用，避免每页各写一份「环比/同比/自定义」分支。 */
+function cmpMeta(page, pc) {
+  const c = cmpState(page), b = cmpBaseOf(page, pc);
+  const name = c.mode === "yoy" ? "同比" : c.mode === "custom" ? "自定义" : "环比";
+  const short = c.mode === "yoy" ? "同比" : c.mode === "custom" ? "对比" : "环比";
+  const tip = b ? `对比期 ${b.lab} ${b.a} ~ ${b.b}`
+    : (c.mode === "custom" ? "请先选对比起止日期" : "对比期超出数据范围");
+  const tag = `<span class="kh-cmp" title="KPI 徽章统一按此对比期计算：${b ? `${b.a} ~ ${b.b}` : tip}">对比基准 <b>${name}</b>`
+    + `${b ? ` · ${b.a.slice(2)} ~ ${b.b.slice(2)}` : ""}</span>`;
+  return { mode: c.mode, base: b, name, short, tip, tag };
 }
 function paintCmp(page) {
   const el = document.getElementById("cmp-" + page);
