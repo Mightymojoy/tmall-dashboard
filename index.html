@@ -32,6 +32,32 @@
   .brand b{color:var(--gold);font-weight:500}
   .sub{color:var(--muted);font-size:12px;letter-spacing:.04em}
   .hd-r{margin-left:auto;color:var(--faint);font-size:11.5px;text-align:right;line-height:1.5}
+  /* ---------- 飞书数据同步（仅本机同步服务时出现，静态站点自动隐藏） ---------- */
+  .hd-sync{align-items:center;gap:10px;display:none}
+  .hd-sync.on{display:flex}
+  .hd-sync:not(:empty){margin-left:auto}
+  .hd-sync:not(:empty) + .hd-r{margin-left:14px}
+  .sync-btn{
+    appearance:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;
+    border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink-2);
+    font-family:inherit;font-size:12px;letter-spacing:.02em;cursor:pointer;
+    transition:border-color .15s,color .15s,background .15s;white-space:nowrap;
+  }
+  .sync-btn:hover:not(:disabled){border-color:var(--gold);color:var(--gold-2);background:var(--gold-bg)}
+  .sync-btn:disabled{color:var(--gold-2);border-color:var(--gold);background:var(--gold-bg);cursor:default}
+  .sync-btn .sync-ico{flex:none;display:block}
+  .sync-btn.on .sync-ico{animation:syncspin 1.1s linear infinite}
+  @keyframes syncspin{to{transform:rotate(360deg)}}
+  .sync-msg{font-size:11.5px;color:var(--muted);max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sync-msg.ok{color:var(--gold-2)}
+  .sync-msg.err{color:var(--pos)}
+  .sync-line{position:absolute;left:0;right:0;bottom:-1px;height:2px;pointer-events:none;opacity:0;transition:opacity .2s}
+  .sync-line.on{opacity:1}
+  .sync-line i{display:block;height:100%;width:100%;background:var(--gold);transform:scaleX(0);transform-origin:0 50%;transition:transform .35s ease}
+  @media (prefers-reduced-motion:reduce){
+    .sync-btn.on .sync-ico{animation:none}
+    .sync-line i{transition:none}
+  }
   nav{display:flex;gap:2px;margin-top:16px}
   nav button{
     appearance:none;border:0;background:none;padding:9px 16px 11px;cursor:pointer;
@@ -668,6 +694,7 @@
   <div class="hd">
     <div class="brand">ITO <b>·</b> 天猫综合数据看板</div>
     <div class="sub">ito旗舰店</div>
+    <div class="hd-sync" id="hd-sync"></div>
     <div class="hd-r" id="hdr-meta"></div>
   </div>
   <nav id="nav">
@@ -678,6 +705,7 @@
     <button data-page="product">产品数据</button>
     <button data-page="ad">投放效率</button>
   </nav>
+  <div class="sync-line" id="sync-line"><i id="sync-line-i"></i></div>
 </header>
 
 <main>
@@ -5229,7 +5257,116 @@ async function boot() {
       `<div class="loading">数据加载失败：${e.message}<br><br>请通过本地服务器打开（双击目录下的「启动看板.bat」），不要直接双击 index.html。</div>`;
   }
 }
+/* =========================================================
+   飞书数据同步（仅本机同步服务 sync_server.py 提供 /api/status、/api/sync 时出现）
+   静态站点（GitHub Pages / 在线预览）没有这两个接口 → 按钮不显示，页面行为不变
+   ========================================================= */
+let SYNC_WAS_RUNNING = false, SYNC_TIMER = null;
+function syncClock(iso){
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const p = n => String(n).padStart(2, "0");
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function syncSetMsg(text, cls){
+  const el = $("#sync-msg"); if (!el) return;
+  el.textContent = text || "";
+  el.className = "sync-msg" + (cls ? " " + cls : "");
+  el.title = text || "";
+}
+function syncRender(st){
+  const box = $("#hd-sync"), b = $("#sync-btn"), t = $("#sync-btn-t");
+  const line = $("#sync-line"), bar = $("#sync-line-i");
+  if (!box || !b) return;
+  const running = st.state === "running";
+  if (running) SYNC_WAS_RUNNING = true;
+  box.classList.add("on");
+  b.disabled = running;
+  b.classList.toggle("on", running);
+  if (line) line.classList.toggle("on", running);
+  if (running) {
+    const pct = Math.max(0, Math.min(100, Math.round(st.progress || 0)));
+    t.textContent = "同步中 " + pct + "%";
+    syncSetMsg(st.table ? ("正在拉取 " + st.table) : (st.stepLabel || "同步中"), "");
+    if (bar) bar.style.transform = "scaleX(" + (pct / 100) + ")";
+    clearTimeout(SYNC_TIMER);
+    SYNC_TIMER = setTimeout(syncPoll, 900);
+    return;
+  }
+  if (bar) bar.style.transform = "scaleX(0)";
+  if (st.state === "done" && SYNC_WAS_RUNNING) {
+    t.textContent = "同步完成";
+    syncSetMsg("正在刷新看板…", "ok");
+    setTimeout(() => location.reload(), 700);
+    return;
+  }
+  if (st.state === "error") {
+    t.textContent = "重新同步";
+    syncSetMsg(st.error || "同步失败", "err");
+    if (st.logFile) $("#sync-msg").title = "同步失败：" + (st.error || "") + "（日志 " + st.logFile + "）";
+    return;
+  }
+  t.textContent = "同步数据";
+  const last = st.last || {};
+  if (last.ok && last.finishedAt) {
+    const end = last.dataRange && last.dataRange[1] ? last.dataRange[1] : "";
+    syncSetMsg("数据至 " + end + " · " + syncClock(last.finishedAt) + " 已同步", "");
+  } else {
+    syncSetMsg("从飞书拉取最新数据", "");
+  }
+}
+async function syncPoll(){
+  try {
+    const r = await fetch("/api/status", {cache: "no-store"});
+    if (!r.ok) throw new Error("bad status");
+    const st = await r.json();
+    if (!st || st.service !== "tmall-sync") throw new Error("bad service");
+    syncRender(st);
+  } catch (e) {
+    const b = $("#sync-btn"); if (b) b.disabled = false;
+    syncSetMsg("与同步服务的连接中断，请确认同步服务窗口仍在运行", "err");
+  }
+}
+async function initSync(){
+  const box = $("#hd-sync");
+  if (!box) return;
+  let st = null;
+  try {
+    const ctl = new AbortController();
+    const tm = setTimeout(() => ctl.abort(), 1500);
+    const r = await fetch("/api/status", {signal: ctl.signal, cache: "no-store"});
+    clearTimeout(tm);
+    if (!r.ok) return;
+    st = await r.json();
+  } catch (e) { return; }
+  if (!st || st.service !== "tmall-sync") return;
+  box.innerHTML = `<button class="sync-btn" id="sync-btn" type="button" title="从飞书表格拉取最新源数据并重建看板（约 5–8 分钟）">`
+    + `<svg class="sync-ico" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M13.2 8a5.2 5.2 0 1 1-1.52-3.68L13.2 5.6M13.2 2.4v3.2h-3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+    + `<span id="sync-btn-t">同步数据</span></button><span class="sync-msg" id="sync-msg"></span>`;
+  $("#sync-btn").onclick = async () => {
+    const b = $("#sync-btn");
+    if (b.disabled) return;
+    b.disabled = true;
+    syncSetMsg("正在启动同步…", "");
+    try {
+      const r = await fetch("/api/sync", {method: "POST", cache: "no-store"});
+      const j = await r.json();
+      if (!r.ok && r.status !== 409) {
+        b.disabled = false;
+        syncSetMsg(j.error || "同步启动失败", "err");
+        return;
+      }
+      syncRender(j);
+    } catch (e) {
+      b.disabled = false;
+      syncSetMsg("无法连接同步服务，请确认本机同步服务窗口仍在运行", "err");
+    }
+  };
+  syncRender(st);
+}
 boot();
+initSync();
 </script>
 </body>
 </html>
