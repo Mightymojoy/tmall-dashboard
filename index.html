@@ -5331,6 +5331,8 @@ async function syncPoll(){
 async function initSync(){
   const box = $("#hd-sync");
   if (!box) return;
+  /* 只有本机地址才可能存在同步服务；线上静态站直接跳过探测，控制台不留 404 */
+  if (location.hostname !== "127.0.0.1" && location.hostname !== "localhost") return;
   let st = null;
   try {
     const ctl = new AbortController();
