@@ -2197,7 +2197,7 @@ function renderAchieve() {
     ? `<br><b>注意</b>：区间起点早于目标表起始日 ${tgtFrom}，目标只覆盖后段，达成率不可比，已留空。要看达成率请把区间收进 ${tgtFrom} 之后。`
     : "";
   const staleNote = isStale(st.to)
-    ? `<br><b>注意</b>：区间含 ${D.meta.refundClosedThrough} 之后的日期，退货退款未回填，<b>GSV / 退货退款率会偏高</b>（表中斜纹标出）。`
+    ? `<br><b>注意</b>：区间含 ${D.meta.refundClosedThrough} 之后的日期，退货退款尚未回填，<b>退货退款率会偏低</b>（表中斜纹标出）；GSV 按基础源「支付金额 − 成功退款金额」单独计算，不受退货退款回填影响。`
     : "";
   const histNote = histOnly
     ? `<br><b>2024-06~12 只有月报</b>：月度口径，GMV / UV（去重）/ 买家数 / 加购 / 推广花费 有值；CR 与加购率的分母改用月报去重人数，<b>不可与 2025+ 日累加口径横比</b>。发货金额、GSV、退款、目标月报里没有，显示「—」不是 0；费用率与 ROI 已改 GSV 口径，同期同样显示「—」。`
@@ -2413,7 +2413,7 @@ function renderRefund() {
   paintRf();
 
   const staleNote = isStale(st.to)
-    ? `<br><b>注意：</b>${D.meta.refundClosedThrough} 之后退货退款尚未回填（退货窗口约 15 天），该段退货退款率显示偏低、GSV 偏高，已用斜纹标出。`
+    ? `<br><b>注意：</b>${D.meta.refundClosedThrough} 之后退货退款尚未回填（退货窗口约 15 天），该段退货退款率显示偏低，已用斜纹标出；GSV 按基础源「支付金额 − 成功退款金额」单独计算，不受影响。`
     : "";
 }
 
