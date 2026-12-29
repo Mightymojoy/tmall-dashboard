@@ -1559,24 +1559,55 @@ const SUM_KEYS = ["GMV", "发货金额", "GSV", "NET", "UV", "支付买家数", 
    它们不进 SUM_KEYS：需要时一律用「分子÷分母」现算——CR 用 支付买家数目标÷UV目标，
    客单价用 GMV目标÷支付买家数目标。 */
 
+/* 各飞书源表出数日期不同（12-29 起不统一截断）：最新一天可能基础源有数、退款源还没出。
+   缺数日字段为 null（不按 0 计），比率与达成率的分子分母必须在「同一批有数的天」上相配：
+   这里列出发达率用的 [实际列, 目标列] 配对。 */
+const PAIR_TGTS = [["GMV", "GMV目标"], ["发货金额", "发货金额目标"], ["GSV", "GSV目标"], ["UV", "UV目标"],
+  ["支付买家数", "支付买家数目标"], ["仅退款金额", "仅退款目标"], ["退货退款金额", "退货退款目标"]];
+
 function aggRange(i0, i1) {
   const out = {};
   SUM_KEYS.forEach(k => out[k] = 0);
   /* 记录每个指标是否真的取到过值。整段都是 null（2024 月报没有的列）时必须给 null，
      不能给 0——否则 2024 的「发货金额」会变成 0 元，同比还会显示「0」（读起来像"持平"）。 */
   const seen = {};
+  const ptSeen = {};
+  const shipSeen = {};
   let cnt = 0;
+  const fin = (row, k) => { const j = CI[k]; if (j == null) return null; const v = row[j]; return (v != null && isFinite(v)) ? v : null; };
   for (let i = i0; i <= i1; i++) {
     const row = D.daily.rows[i];
     SUM_KEYS.forEach(k => {
       const j = CI[k];
       if (j != null) { const v = row[j]; if (v != null && isFinite(v)) { out[k] += v; seen[k] = 1; } }
     });
+    /* 仅退款率 的配对分母：GMV 只在「仅退款金额有数」的当天计入 */
+    if (fin(row, "仅退款金额") != null) { const g = fin(row, "GMV"); if (g != null) out._pd_仅退款金额 = (out._pd_仅退款金额 || 0) + g; }
+    /* 达成率 的配对目标：目标只在「实际有数」的当天计入，缺数日不把目标算进来 */
+    PAIR_TGTS.forEach(([ak, tk]) => {
+      if (fin(row, ak) != null) { const tv = fin(row, tk); if (tv != null) { out["_pt_" + tk] = (out["_pt_" + tk] || 0) + tv; ptSeen[tk] = 1; } }
+    });
+    /* 发货CR 的配套量：GMV / 买家 / UV 只取「发货金额有数」的那些天 */
+    if (fin(row, "发货金额") != null) {
+      const g = fin(row, "GMV"), b2 = fin(row, "支付买家数"), u = fin(row, "UV");
+      if (g != null) { out._shipGmv = (out._shipGmv || 0) + g; shipSeen.gmv = 1; }
+      if (b2 != null) { out._shipBuy = (out._shipBuy || 0) + b2; shipSeen.buy = 1; }
+      if (u != null) { out._shipUv = (out._shipUv || 0) + u; shipSeen.uv = 1; }
+    }
     cnt++;
   }
   SUM_KEYS.forEach(k => { if (!seen[k]) out[k] = null; });
+  PAIR_TGTS.forEach(([ak, tk]) => { if (!ptSeen[tk]) out["_pt_" + tk] = null; });
+  [["gmv", "_shipGmv"], ["buy", "_shipBuy"], ["uv", "_shipUv"]].forEach(([k, key]) => { if (!shipSeen[k]) out[key] = null; });
   out._rows = cnt;
   return out;
+}
+
+/* 仅退款率统一走配对分母：GMV 只取「仅退款金额有数」的那些天（退款源未出的最新一天不拖低费率） */
+function onlyRate(a) {
+  if (!a || a.仅退款金额 == null) return null;
+  const den = a._pd_仅退款金额 != null ? a._pd_仅退款金额 : a.GMV;
+  return (den && isFinite(den)) ? a.仅退款金额 / den : null;
 }
 
 /* 比率一律先判「分子分母都在」再算。缺值不能走 null/数字 = 0 这条路——
@@ -1589,7 +1620,7 @@ function ratios(a) {
   r.客单价 = ok(a.GMV, a.支付买家数) ? a.GMV / a.支付买家数 : null;
   r.UV价值 = ok(a.GMV, a.UV) ? a.GMV / a.UV : null;
   r.加购率 = ok(a.加购人数, a.UV) ? a.加购人数 / a.UV : null;
-  r.仅退款率 = ok(a.仅退款金额, a.GMV) ? a.仅退款金额 / a.GMV : null;
+  r.仅退款率 = onlyRate(a);
   /* 12-18 口径调整：退货退款只发生在已发货订单上，分母改「发货金额」 */
   r.退货退款率 = ok(a.退货退款金额, a.发货金额) ? a.退货退款金额 / a.发货金额 : null;
   r.发货退款率 = ok(a.退货退款金额, a.发货金额) ? a.退货退款金额 / a.发货金额 : null;
@@ -1742,7 +1773,8 @@ function renderAchieve() {
   const getVal = (m, a, r) => m.ratio ? (a[m.ratio[0]] && a[m.ratio[1]] ? a[m.ratio[0]] / a[m.ratio[1]] : null)
     : (m.pct ? r[m.k] : a[m.k]);
   const getTgt = (m, a) => {
-    if (m.tgt) return a[m.tgt] || null;
+    /* 配对目标：只累计「实际值有数」的那些天的目标（退款源未出的最新一天不把目标算进来） */
+    if (m.tgt) return a["_pt_" + m.tgt] != null ? a["_pt_" + m.tgt] : null;
     if (m.tgtRatio) return (a[m.tgtRatio[0]] && a[m.tgtRatio[1]]) ? a[m.tgtRatio[0]] / a[m.tgtRatio[1]] : null;
     return null;
   };
@@ -1756,8 +1788,10 @@ function renderAchieve() {
        客单价本身 = GMV ÷ 支付买家数，代进去就是 (发货金额×买家数)÷(GMV×UV)。
        2024 月报段没有「发货金额」，分子缺失 → 返回 null，由 HZ_MISS 统一标「2024无此项」。 */
     if (m.shipCR) {
-      const sh = a.发货金额, gmv = a.GMV, buy = a.支付买家数;
-      const uv = (dedup && dedup.uv) ? dedup.uv : a.UV;
+      const sh = a.发货金额;
+      const gmv = a._shipGmv != null ? a._shipGmv : a.GMV;
+      const buy = a._shipBuy != null ? a._shipBuy : a.支付买家数;
+      const uv = (dedup && dedup.uv) ? dedup.uv : (a._shipUv != null ? a._shipUv : a.UV);
       if (!sh || !gmv || !buy || !uv) return null;
       return (sh * buy) / (gmv * uv);
     }
@@ -2182,7 +2216,7 @@ function renderAchieve() {
      原来这里写死「10 月 56.5%、11 月 56.7%」——换成 6 月或整年，它照样这么写，等于说假话。 */
   const keyNote = (() => {
     const g0 = rateOfKey("GMV"), s0 = rateOfKey("发货金额");
-    const refAct = (cur.GMV && cur.仅退款金额 != null) ? cur.仅退款金额 / cur.GMV : null;
+    const refAct = onlyRate(cur);
     const refTgt = (cur.GMV目标 && cur.仅退款目标 != null && cur.GMV目标 > 0) ? cur.仅退款目标 / cur.GMV目标 : null;
     if (refAct == null || g0 == null || s0 == null) return "";
     /* 只有「发货达成明显低于 GMV 达成」时才归因到退款，否则别硬套这个结论 */
@@ -2261,7 +2295,7 @@ function renderRefund() {
     kpiCard("退货退款金额", fmtMoney(cur.退货退款金额), `退货退款率 ${fmtRate(rc.退货退款率)}`,
       rfBadge(cur.退货退款金额, a => a.退货退款金额)),
     kpiCard("退款合计", fmtMoney(refSum),
-      `占 GMV ${fmtRate(refSum == null ? null : pctOf(refSum, cur.GMV))}`,
+      `占 GMV ${fmtRate(refSum == null ? null : pctOf(refSum, cur._pd_仅退款金额 != null ? cur._pd_仅退款金额 : cur.GMV))}`,
       rfBadge(refSum, refSumOf)),
     kpiCard("GSV", fmtMoney(cur.GSV), "", rfBadge(cur.GSV, a => a.GSV))
   ].join("");
@@ -2325,7 +2359,7 @@ function renderRefund() {
     data: {
       labels: lbl,
       datasets: [
-        { label: "仅退款率", data: gs.map(g => { const a = aggRange(g.i0, g.i1); return a.GMV ? a.仅退款金额 / a.GMV * 100 : null; }),
+        { label: "仅退款率", data: gs.map(g => { const a = aggRange(g.i0, g.i1); const x = onlyRate(a); return x == null ? null : x * 100; }),
           borderColor: "#c9a962", backgroundColor: "rgba(201,169,98,.10)", fill: true, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 3, tension: .25 },
         { label: "退货退款率", data: gs.map(g => { const a = aggRange(g.i0, g.i1); return a.发货金额 && a.退货退款金额 != null ? a.退货退款金额 / a.发货金额 * 100 : null; }),
           borderColor: "#2f2c26", borderWidth: 1.6, pointRadius: 0, pointHoverRadius: 3, tension: .25 }
@@ -2349,10 +2383,12 @@ function renderRefund() {
   const prows = gs.map(g => { const a = aggRange(g.i0, g.i1); return { g, a, stale: isStale(DATES[g.i1]) }; });
   const AKEYS = ["GMV", "发货金额", "未发货仅退款", "在途仅退款", "已收到货仅退款", "退货退款金额", "仅退款金额", "GSV"];
   const sumA = list => { const o = {}; AKEYS.forEach(k => o[k] = 0);
-    list.forEach(r => AKEYS.forEach(k => o[k] += r.a[k] || 0)); return o; };
+    list.forEach(r => AKEYS.forEach(k => o[k] += r.a[k] || 0));
+    if (list.some(r => r.a._pd_仅退款金额 != null)) o._pd_仅退款金额 = list.reduce((s2, r) => s2 + (r.a._pd_仅退款金额 || 0), 0);
+    return o; };
   const SORT_RF = {
     gmv: r => r.a.GMV, gsv: r => r.a.GSV,
-    only: r => (r.a.GMV ? r.a.仅退款金额 / r.a.GMV : null),
+    only: r => onlyRate(r.a),
     ret: r => (r.a.发货金额 && r.a.退货退款金额 != null ? r.a.退货退款金额 / r.a.发货金额 : null),
     gcmp: r => { if (!gsvCmp) return null; const b = gsvCmp.at(r.g.i0, r.g.i1);
       return (r.a.GSV != null && b != null && b > 0) ? r.a.GSV / b - 1 : null; }
@@ -2389,7 +2425,7 @@ function renderRefund() {
       <td class="num">${fmtMoney(a.在途仅退款)}</td>
       <td class="num">${fmtMoney(a.已收到货仅退款)}</td>
       <td class="num">${fmtMoney(a.退货退款金额)}</td>
-      <td class="num">${fmtRate(a.GMV ? a.仅退款金额 / a.GMV : null)}</td>
+      <td class="num">${fmtRate(onlyRate(a))}</td>
       <td class="num">${fmtRate(a.发货金额 && a.退货退款金额 != null ? a.退货退款金额 / a.发货金额 : null)}</td>
       <td class="num">${fmtMoney(a.GSV)}</td>
       ${gsvCmp ? `<td class="num">${yoyCell(a.GSV, gsvCmp.at(r.g.i0, r.g.i1), cmRf.tip)}</td>` : ""}</tr>`;
@@ -2398,7 +2434,7 @@ function renderRefund() {
       <td class="num">${fmtMoney(tot.GMV)}</td><td class="num">${fmtMoney(tot.发货金额)}</td>
       <td class="num">${fmtMoney(tot.未发货仅退款)}</td><td class="num">${fmtMoney(tot.在途仅退款)}</td>
       <td class="num">${fmtMoney(tot.已收到货仅退款)}</td><td class="num">${fmtMoney(tot.退货退款金额)}</td>
-      <td class="num">${fmtRate(tot.GMV ? tot.仅退款金额 / tot.GMV : null)}</td>
+      <td class="num">${fmtRate(onlyRate(tot))}</td>
       <td class="num">${fmtRate(tot.发货金额 && tot.退货退款金额 != null ? tot.退货退款金额 / tot.发货金额 : null)}</td>
       <td class="num">${fmtMoney(tot.GSV)}</td>
       ${gsvCmp ? `<td class="num">${yoyCell(tot.GSV, totBase, cmRf.tip)}</td>` : ""}</tr>`;
@@ -3356,12 +3392,21 @@ function groupRows(rows, keyFn) {
 
 const clampSku = st => {
   const last = DATES[LAST_DI] || DATES[DATES.length - 1];
-  return st.to > last ? last : st.to;
+  /* 商品源与退款单品源出数日期不同：SKU 页的发货/退款率要两源齐全，按两者较早的那天截断 */
+  const rc = coverage().refund;
+  const lim = (rc && rc[1] && rc[1] < last) ? rc[1] : last;
+  return st.to > lim ? lim : st.to;
 };
 function markClamp(page, to) {
   if (S[page].to === to) return;
   const fn = document.querySelector("#f-" + page + " .fnote");
-  if (fn) fn.innerHTML += `<span style="color:#b8442f">　商品/投放源止于 ${to}，区间已截断</span>`;
+  if (!fn) return;
+  /* 区间实际只算到 to：日期段、天数、未闭合提示都按截断后重写，避免「栏上写 28 号、数字只有 27 天」 */
+  const f = S[page].from, n = diffDays(f, to) + 1;
+  const cut = D.meta && D.meta.refundClosedThrough;
+  let extra = "";
+  if (cut && to > cut) { const k = diffDays(cut < f ? f : cut, to); extra = `<span style="color:#b8442f">　含 ${k} 天退款未闭合（${cut} 后）</span>`; }
+  fn.innerHTML = `${f} ~ ${to}　共 ${n} 天${extra}<span style="color:#b8442f">　商品/退款单品源止于 ${to}，区间已截断</span>`;
 }
 
 const PAL = ["#c9a962", "#2f2c26", "#d8c89b", "#9aa79b", "#b8442f", "#e8dfc6",
@@ -4381,7 +4426,7 @@ function renderAd() {
      2024 段或超出覆盖范围时整段给「—」，不拿 0 冒充。 */
   const refOK = covOk("refund", from, to);
   const gsvOf = r => (refOK ? r.gmv - r.only - r.ret : null);
-  const shopGsv = (refOK && shop.GSV != null) ? shop.GSV : null;
+  const shopGsv = shop.GSV != null ? shop.GSV : null;   /* 新 GSV 来自基础源，不依赖单品退款源 */
   /* 除法守卫：分子为 null 不能走 null / x = 0，必须回 null → 渲染「—」 */
   const divOf = (a, b) => (a != null && b ? a / b : null);
 
@@ -4408,9 +4453,8 @@ function renderAd() {
     }
     const nSku = skuRows(skuAgg(a, b, true)).filter(r => r.spend > 0).length;
     /* 对比期 GSV：仅在退款明细源完整覆盖对比期时才算（2024 月报没有） */
-    const bRef = covOk("refund", a, b);
-    const bShop = bRef ? aggRange(DIDX[a], DIDX[b]) : null;
-    const bGsv = (bShop && bShop.GSV != null) ? bShop.GSV : null;
+    const bShop = aggRange(DIDX[a], DIDX[b]);
+    const bGsv = bShop.GSV != null ? bShop.GSV : null;
     return { spend: s2, agmv: g2, roi: pctOf(g2, s2), gsv: bGsv, roiAll: divOf(bGsv, s2),
       cpc: c2 ? s2 / c2 : null, cpm: i2 ? s2 / i2 * 1000 : null, nSku };
   })();
@@ -5171,8 +5215,10 @@ function paintCmp(page) {
   }
   const cur = pc.cur, base = bs.o;
   const rateOf = (a, k1, k2) => (a[k1] != null && a[k2]) ? a[k1] / a[k2] : null;
-  const refRate = a => (a.仅退款金额 == null || !a.GMV) ? null
-    : (a.仅退款金额 + (a.退货退款金额 || 0)) / a.GMV;
+  const refRate = a => {
+    const den = a._pd_仅退款金额 != null ? a._pd_仅退款金额 : a.GMV;
+    return (a.仅退款金额 == null || !den) ? null : (a.仅退款金额 + (a.退货退款金额 || 0)) / den;
+  };
   const items = [
     { k: "GMV", v: cur.GMV, b: base.GMV, f: fmtMoney },
     { k: "发货", v: cur.发货金额, b: base.发货金额, f: fmtMoney },
