@@ -5344,16 +5344,16 @@ async function initSync(){
     box.innerHTML = SYNC_BTN_HTML;
     box.classList.add("on");
     const sb = $("#sync-btn");
-    sb.title = "拉取飞书最新数据并自动发布到线上（需本机同步服务在运行）";
+    sb.title = "数据由管理员电脑统一同步（约 5 分钟）";
     sb.onclick = () => {
       syncSetMsg("正在打开本机同步页…", "");
       const w = window.open("http://127.0.0.1:8899/?autosync=1", "_blank");
-      if (!w) { syncSetMsg("浏览器拦截了新标签，请手动打开 http://127.0.0.1:8899/", "err"); return; }
+      if (!w) { syncSetMsg("浏览器拦截了新标签，请允许弹出后重试，或联系管理员同步", "err"); return; }
       setTimeout(() => {
-        syncSetMsg("如新标签打不开：先在本机双击「启动看板.bat」", "");
+        syncSetMsg("若新标签打不开：当前设备不是管理员电脑，请联系管理员同步", "");
       }, 1500);
     };
-    syncSetMsg("在本机同步并发布到线上", "");
+    syncSetMsg("数据由管理员电脑同步更新", "");
     return;
   }
   let st = null;
