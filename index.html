@@ -987,12 +987,12 @@ let DATES = [];   // 升序日期
 let DIDX = {};    // 日期 → 下标
 
 const S = {
-  achieve: { from: null, to: null, grain: "day", quick: "30", trend: ["GMV", "发货金额"] },
-  refund: { from: null, to: null, grain: "day", quick: "30", scenes: ["未发货仅退款", "在途仅退款", "已收到货仅退款", "退货退款"] },
-  channel: { from: null, to: null, quick: "30", grain: "day", metric: "uv", metrics: ["uv"], open1: [], open3: [], fcOpen: [], l1pick: null, dims: { cats: [] } },
-  "refund-sku": { from: null, to: null, quick: "30", dims: {} },
-  product: { from: null, to: null, quick: "30", dims: { links: ["主链接", "分链接"] } },
-  ad: { from: null, to: null, quick: "30", grain: "day", dims: { chans: [] } }
+  achieve: { from: null, to: null, grain: "day", quick: "mtd", trend: ["GMV", "发货金额"] },
+  refund: { from: null, to: null, grain: "day", quick: "mtd", scenes: ["未发货仅退款", "在途仅退款", "已收到货仅退款", "退货退款"] },
+  channel: { from: null, to: null, quick: "mtd", grain: "day", metric: "uv", metrics: ["uv"], open1: [], open3: [], fcOpen: [], l1pick: null, dims: { cats: [] } },
+  "refund-sku": { from: null, to: null, quick: "mtd", dims: {} },
+  product: { from: null, to: null, quick: "mtd", dims: { links: ["主链接", "分链接"] } },
+  ad: { from: null, to: null, quick: "mtd", grain: "day", dims: { chans: [] } }
 };
 
 const SCENES = [
@@ -1028,6 +1028,7 @@ const HZ_TREND_MISS = new Set(["发货金额", "GSV", "GMV目标"]);
 function presetRange(quick) {
   const last = DATES[DATES.length - 1], first = DATES[0];
   switch (quick) {
+    case "mtd": return [monthStart(last), last];   /* 本月 1 日 ~ 数据最新日 */
     case "7":   return [addDays(last, -6), last];
     case "30":  return [addDays(last, -29), last];
     case "90":  return [addDays(last, -89), last];
@@ -1082,7 +1083,7 @@ function normalizeRange(page) {
 }
 
 function saveState(page) {
-  try { localStorage.setItem("ito.analysis." + page, JSON.stringify(S[page])); } catch (e) {}
+  try { S[page].v = 2; localStorage.setItem("ito.analysis." + page, JSON.stringify(S[page])); } catch (e) {}
 }
 function loadState(page) {
   try {
@@ -1183,13 +1184,14 @@ function clearTfDates(st) {
 function buildFilters(page, opts) {
   const host = $("#f-" + page);
   const st = S[page];
-  const quicks = [["7", "近7天"], ["30", "近30天"], ["90", "近90天"], ["180", "近180天"], ["ytd", "今年"], ["all", "全部"]];
+  const quicks = [["mtd", "本月"], ["7", "近7天"], ["30", "近30天"], ["90", "近90天"], ["180", "近180天"], ["ytd", "今年"], ["all", "全部"]];
   const grains = [["day", "按日"], ["week", "按周"], ["month", "按月"]];
   host.innerHTML = "";
   quicks.forEach(([k, t]) => {
     const b = document.createElement("button");
     b.className = "chip" + (st.quick === k ? " on" : "");
     b.textContent = t;
+    if (k === "mtd") b.title = "本月 1 日至数据最新日（随数据更新自动跟随）";
     b.onclick = () => {
       st.quick = k;
       const [a, b2] = presetRange(k);
@@ -5245,8 +5247,13 @@ async function boot() {
 
     ["achieve", "refund", "channel", "refund-sku", "product", "ad"].forEach(p => {
       const ok = loadState(p);
-      if (!ok) { const [a, b] = presetRange("30"); S[p].from = a; S[p].to = b; }
+      /* 老缓存（v<2）里的 from/to 是旧数据日写死的区间：一次性迁到新默认「本月」 */
+      if (!ok || S[p].v !== 2) { S[p].quick = "mtd"; S[p].v = 2; }
+      const k = S[p].quick;
+      /* 相对口径（本月/近N天/今年/全部）每次加载按最新数据重算，数据更新后自动跟随；custom 保持手动选的区间 */
+      if (k && k !== "custom") { const [a, b] = presetRange(k); S[p].from = a; S[p].to = b; }
       const c = clampRange(S[p].from, S[p].to); S[p].from = c[0]; S[p].to = c[1];
+      saveState(p);
     });
 
     const want = location.hash.slice(1);
